@@ -5042,12 +5042,13 @@ export default function StationScene({ at, heading, onSelect, onTurn, boards, pa
         skyLookedAt = t;
         applyDaylight();
       }
-      if (halloween) {
-        // HALLOWEEN (the way the camera faces: the streamers swing as it turns)
+      if (halloween || seasonal) {
+        // (the way the camera faces: HALLOWEEN's streamers and CHRISTMAS's paper snowflakes swing as it turns)
         const ahead = camera.getWorldDirection(new Vector3());
-        halloween.userData.update(t, reduced, Math.atan2(ahead.x, ahead.z));
+        const yaw = Math.atan2(ahead.x, ahead.z);
+        halloween?.userData.update(t, reduced, yaw);
+        seasonal?.userData.update(t, reduced, yaw); // AUTUMN, CHRISTMAS (the tree's lights twinkle)
       }
-      seasonal?.userData.update(t, reduced); // AUTUMN, CHRISTMAS (the tree's lights twinkle)
       // (nothing falls inside a train: the passing one, or the one you ride in on)
       outsideWeather.userData.update(t, reduced, (train.visible && train.position.x > -60) || arrival.active);
       // The eyes at the transoms: every 41 s or so, at one window or the other, for 6 s

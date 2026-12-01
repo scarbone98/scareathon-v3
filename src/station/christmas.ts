@@ -2,6 +2,7 @@ import {
   AdditiveBlending,
   BoxGeometry,
   BufferGeometry,
+  Color,
   DoubleSide,
   Float32BufferAttribute,
   Group,
@@ -27,6 +28,7 @@ import { buildLights, type Bulb } from "./christmasLights.ts";
 import { CHRISTMAS_META as meta, WINTER_META } from "./christmasMeta.ts";
 import { mergeFixedParts } from "../pages/ArcadeV2/mergeParts.ts";
 import { glowMap, paint, stationSeason, type StationShape } from "./halloween.ts";
+import { pushByTurn, swing, SWING_MOST, type Swinging, turnWatcher } from "./swing.ts";
 
 // Christmas decorations for the station, from Thanksgiving to December 31: fir garland swagged
 // along the walls, over the ticket window, along the railing and round the lamp post across the
@@ -486,31 +488,60 @@ export function buildChristmas({ wallZ, sideX, endX, ceilingY, ticketsAt, locker
     hungOnCounter("Stocking", 0.45),
   ];
 
-  // The paper snowflakes' threads (the flakes themselves are models, hung once they're in)
-  const threads = new Group();
-  const thread = new MeshBasicMaterial({ color: "#8d887e" });
-  FLAKES.forEach(([x, y, z, size]) => {
-    const foot = y + size * 0.46;
-    const line = new Mesh(new BoxGeometry(0.004, ceilingY - foot, 0.004), thread);
-    line.position.set(x, (ceilingY + foot) / 2, z);
-    threads.add(line);
-  });
-  mergeFixedParts(threads);
+  // The paper snowflakes' threads, from the canopy (the flakes themselves are models, hung once
+  // they're in). One draw; coloured by the copy, so they use the signs' bulbs' shader
+  const threads = new InstancedMesh(new BoxGeometry(0.004, 1, 0.004).translate(0, -0.5, 0), new MeshBasicMaterial({ color: "#ffffff", fog: false }), FLAKES.length);
+  threads.name = "FlakeThreads";
+  threads.frustumCulled = false;
+  const threadColour = new Color("#8d887e");
+  FLAKES.forEach((_, i) => threads.setColorAt(i, threadColour));
+  // Each swings with its thread, as one piece from where it's fixed, as the Halloween
+  // streamers do when you turn: across the platform, towards the way they went. None
+  // goes so far that its edge reaches the canopy
+  const swings: Swinging[] = FLAKES.map(([, y, , size]) => ({ angle: 0, speed: 0, most: Math.min(SWING_MOST, Math.acos((size / 2 + 0.05) / (ceilingY - y))) }));
+  const turnedBy = turnWatcher();
+  let swungAt = -1;
+  // (true while any is moving. Asked for less motion, they aren't set off, as the streamers aren't)
+  const swingFlakes = (t: number, yaw?: number) => {
+    const dt = swungAt < 0 ? 0 : Math.min(t - swungAt, 0.05);
+    swungAt = t;
+    const turned = yaw === undefined ? 0 : turnedBy(yaw);
+    let moving = false;
+    swings.forEach((one, i) => {
+      if (turned) pushByTurn(one, turned, i, 1);
+      if (swing(one, dt)) moving = true;
+    });
+    return moving;
+  };
   const flakes: { mesh: InstancedMesh; hung: number[] }[] = [];
   const flakeAt = new Vector3();
   const flakeTurn = new Quaternion();
   const flakeSize = new Vector3();
   const flakePlace = new Matrix4();
+  const flakeTilt = new Quaternion();
   const UP = new Vector3(0, 1, 0);
+  const ALONG = new Vector3(0, 0, 1); // (what they swing about)
+  const hangThreads = () => {
+    FLAKES.forEach(([x, y, z, size], i) => {
+      flakeTilt.setFromAxisAngle(ALONG, swings[i].angle);
+      threads.setMatrixAt(i, flakePlace.compose(flakeAt.set(x, ceilingY, z), flakeTilt, flakeSize.set(1, ceilingY - y - size * 0.46, 1)));
+    });
+    threads.instanceMatrix.needsUpdate = true;
+  };
+  hangThreads();
   // (each slowly round its thread one way and back, as paper does on a string)
   const turnFlakes = (t: number) =>
     flakes.forEach(({ mesh, hung }) => {
       hung.forEach((which, i) => {
         const [x, y, z, size] = FLAKES[which];
+        const { angle } = swings[which];
+        const drop = ceilingY - y;
         // (facing more or less where you stand, so none is ever edge-on for long)
         const facing = Math.atan2(-0.9 - x, 2 - z);
         flakeTurn.setFromAxisAngle(UP, facing + Math.sin(t * 0.32 + which * 1.7) * 0.6);
-        mesh.setMatrixAt(i, flakePlace.compose(flakeAt.set(x, y, z), flakeTurn, flakeSize.setScalar(size)));
+        flakeTurn.premultiply(flakeTilt.setFromAxisAngle(ALONG, angle));
+        flakeAt.set(x + Math.sin(angle) * drop, ceilingY - Math.cos(angle) * drop, z);
+        mesh.setMatrixAt(i, flakePlace.compose(flakeAt, flakeTurn, flakeSize.setScalar(size)));
       });
       mesh.instanceMatrix.needsUpdate = true;
     });
@@ -640,8 +671,13 @@ export function buildChristmas({ wallZ, sideX, endX, ceilingY, ticketsAt, locker
     })
     .catch((error) => console.error("[station] the Christmas models didn't load", error));
 
-  group.userData.update = (t: number, reduced: boolean) => {
+  let flakesTurnedAt = 0;
+  group.userData.update = (t: number, reduced: boolean, yaw?: number) => {
     lights?.update(t, reduced);
+    const swinging = swingFlakes(t, reduced ? undefined : yaw);
+    if (swinging) hangThreads();
+    if (!reduced) flakesTurnedAt = t;
+    if (swinging || !reduced) turnFlakes(flakesTurnedAt);
     // The candles flicker; the star breathes
     flames.forEach((flame, i) => {
       const flicker = reduced ? 1 : 0.85 + 0.15 * Math.sin(t * 11 + i * 1.7) * Math.sin(t * 7.3 + i);
@@ -649,10 +685,7 @@ export function buildChristmas({ wallZ, sideX, endX, ceilingY, ticketsAt, locker
     });
     flameGlow.opacity = reduced ? 0.5 : 0.42 + 0.1 * Math.sin(t * 9.1);
     starGlow.material.opacity = 0.4 + 0.08 * Math.sin(t * 1.3);
-    if (!reduced) {
-      turnFlakes(t);
-      fallInGlobe(t);
-    }
+    if (!reduced) fallInGlobe(t);
   };
   return group;
 }
