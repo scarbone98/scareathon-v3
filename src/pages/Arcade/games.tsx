@@ -45,8 +45,12 @@ export type MachineData = {
   alpha?: boolean;
   // An early-access game that still spends its first day in NEW GAMES, like a finished one
   newShelf?: boolean;
+  // Its place in the FEATURED group, which leads the shelf and the index of every game (1 comes
+  // first). Hand-picked: to change what's featured, change these numbers. It doesn't open a
+  // secret cart: one that's locked stays locked, one still to be bought stays off the shelf
+  featured?: number;
   // One of this device's favourites when the list was built (Arcade/favourites.ts): shelved
-  // in a group of their own, ahead of everything else
+  // in a group of their own, after the featured games
   favourite?: boolean;
   // When it arrived (an ISO time, like "2026-10-04T16:00:00-06:00"): a "!" badge until it's
   // played, and a finished game's first day is spent in NEW GAMES (Arcade/news.ts)
@@ -60,7 +64,7 @@ export type MachineData = {
   // shelf, LOCKED once plugged in, and it won't play (set by createArcadeGames, not written here).
   // "wayside": WaysideOS, a code prompt on the cabinet's screen (ArcadeV2/waysideOS.ts).
   // secret: off the shelf until its code is typed into WaysideOS (Arcade/unlocks.ts), or,
-  // for "???" and Snow Globe, until it's bought at the station's ticket counter.
+  // for "???", until it's bought at the station's ticket counter.
   secret?: boolean;
   special?: "mystery" | "shuffle" | "locked" | "wayside";
   // Label colour and one-line pitch for the /arcade-v2 cartridge shelf.
@@ -157,7 +161,7 @@ const CAULDRON_URL = "https://sclondon.github.io/HubbleBubble/build/index.html?v
 // A raccoon 3D platformer on a Pacific Northwest hill, after Banjo-Kazooie (github.com/Sclondon/Ringtail), in testing.
 const RINGTAIL_URL = "https://sclondon.github.io/Ringtail/build/index.html?v=8426624";
 // A felt mouse in a mug of cocoa, after a photo of a real one: he pops out of the foam and you walk him about a
-// kitchen counter decorated for Christmas (stick, jump, interact). No score (github.com/Sclondon/FeltMouse). Secret: MOUSE.
+// kitchen counter decorated for Christmas (stick, jump, interact). No score (github.com/Sclondon/FeltMouse).
 const FELT_MOUSE_URL = "https://sclondon.github.io/FeltMouse/build/index.html?v=9a8c12e";
 // Fish Viewer: pick any of Gulp's sea life (158 kinds) and watch it swim about open water. No score
 // (github.com/Sclondon/FishViewer).
@@ -1408,9 +1412,8 @@ export function createArcadeGames(): MachineData[] {
     },
     {
       name: "Snow Globe",
+      featured: 1,
       earlyAccess: true,
-      // Off the shelf until it's bought at the station's ticket counter (station/things/Carts.tsx)
-      secret: true,
       cartridge: {
         color: "#8fc9e8",
         tagline: "Build a snow globe, then shake it.",
@@ -1600,13 +1603,13 @@ export function createArcadeGames(): MachineData[] {
         />
       ),
     },
-    // --- Secret: a small toy of a game, only on the shelf once you've typed MOUSE into WaysideOS. No scores.
+    // A small toy of a game. No scores.
     {
       name: "Felt Mouse",
       added: "2026-11-22T14:00:00-07:00",
       availableOnMobile: true,
       videoUrl: "/game-recordings/FeltMouse.mp4",
-      secret: true,
+      featured: 3,
       hasLeaderboard: false,
       cartridge: {
         color: "#b3261e",
@@ -1645,13 +1648,12 @@ export function createArcadeGames(): MachineData[] {
         />
       ),
     },
-    // --- Secret: in testing, only on the shelf once you've typed PENGUIN into WaysideOS.
-    // Solo against computer penguins, or online rooms for up to eight. No scores.
+    // Early access: solo against computer penguins, or online rooms for up to eight. No scores.
     {
       name: "Penguin Slide",
       added: "2026-10-13T00:30:00-06:00",
       videoUrl: "/game-recordings/PenguinSlide.mp4",
-      secret: true,
+      featured: 2,
       earlyAccess: true,
       cartridge: {
         color: "#7fd0f0",
@@ -1870,7 +1872,8 @@ export function createArcadeGames(): MachineData[] {
   ];
   // Secret carts with a WaysideOS code sit in the LOCKED group until it's typed on this device;
   // ones bought at the ticket counter stay off the shelf until then. The shelf runs
-  // group by group, each in alphabetical order (Shuffle leads the finished games, "???" ends them)
+  // group by group, the featured games in their own order and the rest alphabetically
+  // (Shuffle leads the finished games, "???" ends them)
   const edge = (game: MachineData) => (game.special === "shuffle" ? -1 : game.special === "mystery" ? 1 : 0);
   const codeCarts = Object.values(SECRET_CARTS);
   const favourites = favouriteCarts();
@@ -1878,19 +1881,25 @@ export function createArcadeGames(): MachineData[] {
     .filter((game) => !game.secret || unlocked.includes(game.name) || codeCarts.includes(game.name))
     .map((game): MachineData => (game.secret && !unlocked.includes(game.name) ? { ...game, special: "locked" } : game))
     .map((game) => (favourites.includes(game.name) ? { ...game, favourite: true } : game))
-    .sort((a, b) => shelfGroupOf(a) - shelfGroupOf(b) || edge(a) - edge(b) || byName(a, b));
+    .sort((a, b) => shelfGroupOf(a) - shelfGroupOf(b) || byFeatured(a, b) || edge(a) - edge(b) || byName(a, b));
 }
 
-// The shelf's groups, left to right, with a wider gap between one and the next: the favourites, the cassette
+// The shelf's groups, left to right, with a wider gap between one and the next: the featured games, the favourites, the cassette
 // carts (things to do), new games (finished ones, or early access with newShelf, for their first day or a day after an update), the finished games
 // ("???" among them), early access, and the locked ones
 export function shelfGroupOf(game: MachineData) {
+  if (game.featured) return -2;
   if (game.favourite) return -1;
   if (game.special === "mystery") return 2;
   if (game.special === "locked") return 4;
   if (game.earlyAccess) return onNewShelf(game) ? 1 : 3;
   if (game.cartridge.cassette) return 0;
   return onNewShelf(game) ? 1 : 2;
+}
+
+// The featured games' order (every other game counts as level)
+export function byFeatured(a: MachineData, b: MachineData) {
+  return (a.featured ?? 0) - (b.featured ?? 0);
 }
 
 // Alphabetical order, leaving a leading "The" out of it and counting 2 before 10

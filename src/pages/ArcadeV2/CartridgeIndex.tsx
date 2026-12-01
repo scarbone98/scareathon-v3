@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { byName, type MachineData } from "../Arcade/games.tsx";
+import { byFeatured, byName, type MachineData } from "../Arcade/games.tsx";
 import { stillUrlFor } from "./cartridge.ts";
 import { hasNews, onNewShelf, playedCarts } from "../Arcade/news.ts";
 import { useFavouriteCarts } from "../Arcade/favourites.ts";
@@ -7,8 +7,8 @@ import { useFavouriteCarts } from "../Arcade/favourites.ts";
 // Every cartridge at once, as a green-screen directory listing: a grid of the
 // games' stills and names in alphabetical order, a row of filters behind a FILTER button (genre, developer,
 // single or multiplayer, early access, locked), and a search prompt along the bottom that filters
-// by name or genre. Picking one jumps the shelf to it. This device's favourites come first,
-// under FAVOURITES (Arcade/favourites.ts), then games in their first day,
+// by name or genre. Picking one jumps the shelf to it. The featured games come first, under
+// FEATURED (`featured` in Arcade/games.tsx), then this device's favourites, under FAVOURITES (Arcade/favourites.ts), then games in their first day,
 // under NEW GAMES, and anything new or updated wears a "!" badge until it's played (Arcade/news.ts).
 
 const PHOSPHOR = "#39ff6a";
@@ -106,14 +106,17 @@ export default function CartridgeIndex({ games, current, onPick, onClose }: Prop
       (!players || playersOf(game) === players) &&
       ((!early && !locked) || (early && Boolean(game.earlyAccess)) || (locked && game.special === "locked"))
   );
-  // Favourites first, then new games, each under a heading of their own
+  // The featured games first, then favourites, then new games, each under a heading of their own
+  // (and each game under just one)
+  const featured = shown.filter(({ game }) => game.featured).sort((a, b) => byFeatured(a.game, b.game));
+  const unfeatured = shown.filter(({ game }) => !game.featured);
   const favourites = useFavouriteCarts();
-  const starred = shown.filter(({ game }) => favourites.includes(game.name));
-  const others = shown.filter(({ game }) => !favourites.includes(game.name));
+  const starred = unfeatured.filter(({ game }) => favourites.includes(game.name));
+  const others = unfeatured.filter(({ game }) => !favourites.includes(game.name));
   const fresh = others.filter(({ game }) => onNewShelf(game));
   const sections =
-    starred.length || fresh.length
-      ? [{ title: "FAVOURITES", carts: starred }, { title: "NEW GAMES", carts: fresh }, { title: "ALL GAMES", carts: others.filter(({ game }) => !onNewShelf(game)) }]
+    featured.length || starred.length || fresh.length
+      ? [{ title: "FEATURED", carts: featured }, { title: "FAVOURITES", carts: starred }, { title: "NEW GAMES", carts: fresh }, { title: "ALL GAMES", carts: others.filter(({ game }) => !onNewShelf(game)) }]
       : [{ title: "", carts: shown }];
   const played = useMemo(playedCarts, []);
   const filtersOn = [genre, developer, players, early, locked].filter(Boolean).length;
