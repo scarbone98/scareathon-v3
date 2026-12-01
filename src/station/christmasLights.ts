@@ -141,8 +141,10 @@ export function buildLights(bulbs: Bulb[], glass: BufferGeometry, socket: Buffer
   halo.name = "BulbHalos";
   const lamps = draw(glass, glassMaterial);
   lamps.name = "Bulbs";
+  const sockets = draw(socket, socketMaterial);
+  sockets.name = "BulbSockets";
   return {
-    meshes: [lamps, draw(socket, socketMaterial), halo],
+    meshes: [lamps, sockets, halo],
     update: (t: number, reduced: boolean) => {
       uniforms.uTime.value = t % 2700; // (a whole number of beats and of colours, so it never jumps)
       uniforms.uSteady.value = reduced ? 1 : 0;

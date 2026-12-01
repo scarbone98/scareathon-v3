@@ -642,7 +642,7 @@ snowman("SnowmanTopHat", True)
 
 # The rise in the snow he stands on, out in the fields (the code gives it the fields' own ground)
 p = Model("SnowRise")
-RISE_R, RISE_H, n = 3.4, 1.0, 22
+RISE_R, RISE_H, n = 2.2, 1.0, 20
 verts, faces, uvs = [], [], []
 for i in range(n + 1):
     for j in range(n + 1):
@@ -753,7 +753,7 @@ def snowy_sign(name, width, top, bottom, back, front, depth, rise, lip, icicles)
 
 snowy_sign("SnowStation", 1.84, 0.175, -0.175, 0.02, 0.026, 0.03, 0.072, 0.034,
            [(-0.9, 0.045), (-0.865, 0.03), (-0.84, 0.02), (-0.32, 0.022), (0.3, 0.018), (0.815, 0.022), (0.85, 0.045), (0.885, 0.03)])
-snowy_sign("SnowArcade", 1.08, 0.2, -0.2, 0.03, 0.0, 0.03, 0.07, 0.016,
+snowy_sign("SnowArcade", 1.08, 0.2, -0.2, 0.02, 0.0, 0.03, 0.07, 0.016,
            [(-0.515, 0.04), (-0.48, 0.055), (-0.45, 0.03), (-0.1, 0.03), (0.16, 0.022), (0.44, 0.035), (0.47, 0.055), (0.505, 0.03)])
 snowy_sign("SnowEvent", 1.1, 0.105, -0.105, 0.03, 0.002, 0.03, 0.068, 0.02,
            [(-0.535, 0.05), (-0.518, 0.028), (0.52, 0.035), (0.537, 0.055)])
@@ -939,14 +939,14 @@ def prop_object(p):
 
 
 p = Prop("XmasTreeTall")
-Z0, Z1, STAR = 0.5, 2.76, 2.88
+Z0, Z1, STAR = 0.5, 2.55, 2.665
 p.cyl(0.2, 0.25, 0.32, (0, 0, 0.16), color=RED, segs=18)
 p.cyl(0.257, 0.257, 0.045, (0, 0, 0.3), color=GOLD, segs=18)
 p.cyl(0.208, 0.208, 0.035, (0, 0, 0.0185), color=GOLD, segs=18)
 p.cyl(0.06, 0.05, 0.24, (0, 0, 0.42), color=BROWN, segs=8)
 p.cyl(0.38, 0.02, Z1 - Z0 - 0.15, (0, 0, (Z0 + Z1 - 0.15) / 2 + 0.02), color=tint(NEEDLE_DARK, 0.7), segs=12)
-fir_tree(p, 2.2, Z1 + 0.02, 0.2, 4, 12, 8, 0.03, 0.008, rng, power=0.8, overlap=0.32)  # (its crown, so its top isn't a bare spike)
-fir_tree(p, Z0, Z1 - 0.1, 0.575, 14, 34, 84, 0.037, 0.016, rng, power=0.62, overlap=0.2,
+fir_tree(p, Z1 - 0.56, Z1 + 0.02, 0.2, 4, 12, 8, 0.03, 0.008, rng, power=0.8, overlap=0.32)  # (its crown, so its top isn't a bare spike)
+fir_tree(p, Z0, Z1 - 0.1, 0.585, 13, 34, 80, 0.037, 0.016, rng, power=0.62, overlap=0.2,
          layers=((1.0, 0.0, 1.0, 0.0), (0.82, 0.18, 0.85, 1.0), (0.62, 0.4, 0.62, 0.5)))
 p.cyl(0.012, 0.012, 0.1, (0, 0, Z1 + 0.01), color=GOLD, segs=6)
 p.star(0.14, 0.058, 0.05, (0, 0, STAR))
@@ -969,22 +969,22 @@ meta["tallTree"] = {"starY": STAR, "bulbs": bulbs}
 # (from the post's foot, the lamp's own origin. The post: 5.5 cm at 0.3 m up, 3.5 cm at 3.9 m)
 p = Prop("PoleGarland")
 post = lambda z: 0.055 - 0.02 * (z - 0.3) / 3.6
-BOTTOM, TOP, PITCH, ROPE = 0.36, 3.5, 0.3, 0.016
-FENCE_AT, FENCE_A = 0.9, -math.pi / 2  # (the fence's rail passes at 0.9 m, on the -y... the front side)
-PINES = [lin("#173a22"), lin("#1f4a2a"), lin("#2a5e34")]
+BOTTOM, TOP, PITCH, ROPE = 0.42, 3.5, 0.3, 0.016
+FENCE_AT = 0.9  # (the fence's rail passes at this height, on the -y side here: the scene stands it turned half round)
+PINES = [lin("#23552f"), lin("#2c6a3a"), lin("#38804a")]  # (lighter than the walls' fir: seen from across the line)
 
 
 def angle_at(z):
-    # so the rope is round the back (+y, away from the fence and the name board) at the rail
+    # so the rope is round the back, away from the fence and the name board, at the rail
     return math.pi / 2 + (z - FENCE_AT) / PITCH * math.tau
 
 
 def rope_at(z):
     a = angle_at(z)
-    return Vector((math.cos(a), math.sin(a), 0)) * (post(z) + ROPE) + Vector((0, 0, z)), Vector((math.cos(a), math.sin(a), 0))
+    return Vector((math.cos(a), math.sin(a), 0)) * (post(z) + ROPE + 0.004) + Vector((0, 0, z)), Vector((math.cos(a), math.sin(a), 0))
 
 
-steps = int((TOP - BOTTOM) / PITCH * 12)
+steps = int((TOP - BOTTOM) / PITCH * 16)
 p.tube([rope_at(BOTTOM + (TOP - BOTTOM) * i / steps)[0] for i in range(steps + 1)], ROPE, PINES[0], segs=5)
 sprigs = []
 count = int((TOP - BOTTOM) / PITCH * 15)
@@ -996,13 +996,13 @@ for i in range(count):
         d = Vector((rng.gauss(0, 1), rng.gauss(0, 1), rng.gauss(0, 1))).normalized()
         if d.dot(out) < 0.12:  # never back into the post
             d = (d - out * (d.dot(out) - 0.12 - rng.random() * 0.4)).normalized()
-        L, w = 0.055 + rng.random() * 0.03, 0.008
+        L, w = 0.06 + rng.random() * 0.035, 0.011
         side = d.cross(Vector((0.3, 0.1, 1))).normalized()
         up = d.cross(side)
         ring = [c + (side * math.cos(t) + up * math.sin(t)) * w for t in (0, math.tau / 3, 2 * math.tau / 3)]
         tip = c + d * L
         vs = p.poly(ring + [tip], [(0, 1, 3), (1, 2, 3), (2, 0, 3), (2, 1, 0)], tint(shade, 0.75))
-        vs[3][p.col] = lin("#3f7a45") if rng.random() < 0.3 else shade
+        vs[3][p.col] = lin("#62a765") if rng.random() < 0.3 else shade
 prop_object(p)
 pole = []
 M_ = int((TOP - BOTTOM - 0.1) / PITCH * 4)
@@ -1083,16 +1083,16 @@ meta["clock"] = {"out": OUT, "mid": MID, "half": HALF, "dial": DIAL_R}
 p = Model("ClockRibbon")
 diag = Vector((1, -1, 0)).normalized()
 across = Vector((1, 1, 0)).normalized()
-knot = C + diag * 0.33 + Vector((0, 0, -0.145))
+knot = C + diag * 0.32 + Vector((0, 0, -0.11))
 p.bow(knot, across, Vector((0, 0, 1)), 0.2, width=0.34)
-p.ball(0.03, knot - Vector((0, 0, 0.045)), "velvet", scale=(1, 1, 1.6), smooth=True)  # (its foot, on the plate)
-p.holly(knot + diag * 0.03, diag + Vector((0, 0, 0.35)), 0.085, (0.2, 1.5, 2.9, 4.6))
+p.ball(0.026, knot - Vector((0, 0, 0.055)), "velvet", scale=(1, 1, 2.1), smooth=True)  # (its foot, on the plate)
+p.holly(knot + diag * 0.03, diag + Vector((0, 0, 0.35)), 0.08, (0.2, 1.5, 2.9, 4.6))
 for s, drop in ((-1, 0.62), (1, 0.44)):
-    pts = [knot, C + diag * 0.43 + across * s * 0.03 + Vector((0, 0, -0.165)), C + diag * 0.5 + across * s * 0.04 + Vector((0, 0, -0.195))]
+    pts = [knot, C + diag * 0.43 + across * s * 0.062 + Vector((0, 0, -0.14)), C + diag * 0.5 + across * s * 0.058 + Vector((0, 0, -0.195))]
     n = 9
     for i in range(1, n + 1):
         k = i / n
-        pts.append(C + diag * (0.502 + 0.014 * math.sin(k * 8)) + across * (s * 0.04 + 0.018 * math.sin(k * 7 + s)) + Vector((0, 0, -0.205 - drop * k)))
+        pts.append(C + diag * (0.502 + 0.014 * math.sin(k * 8)) + across * (s * 0.056 + 0.016 * math.sin(k * 7 + s)) + Vector((0, 0, -0.205 - drop * k)))
     p.strip(pts, [across + Vector((0, 0, 0.25 * s * math.sin(i * 1.3) if i > 2 else 0)) for i in range(len(pts))], lambda t: 0.055, 0.006, "velvet", along=1)
 p.build()
 
