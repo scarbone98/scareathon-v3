@@ -1,27 +1,21 @@
 import {
   AdditiveBlending,
   BoxGeometry,
-  BufferAttribute,
-  BufferGeometry,
-  Color,
   DoubleSide,
-  Float32BufferAttribute,
   Group,
-  InstancedMesh,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
   type Object3D,
   PlaneGeometry,
-  Points,
-  PointsMaterial,
   SphereGeometry,
   Sprite,
   SpriteMaterial,
   Vector3,
 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { buildLights, type Bulb } from "./christmasLights.ts";
 import { CHRISTMAS_META as meta } from "./christmasMeta.ts";
 import { mergeFixedParts } from "../pages/ArcadeV2/mergeParts.ts";
 import { glowMap, paint, stationSeason, type StationShape } from "./halloween.ts";
@@ -166,13 +160,6 @@ function boughTexture() {
   });
 }
 
-// The colours the lights come in (old-fashioned big bulbs: red, green, amber, blue, warm white)
-const BULBS = ["#ff3a3a", "#3aff6a", "#ffb43a", "#3a8aff", "#fff2d0"].map((colour) => new Color(colour));
-
-// How a bulb behaves: most glow and gently twinkle, some blink right off and on, and the
-// railing's string chases along
-type Bulb = { at: Vector3; colour: number; mode: "twinkle" | "blink" | "chase"; phase: number; size: number };
-
 // A paper snowflake, cut out: six arms with little branches, white on clear
 function paperSnowflake() {
   return paint(128, 128, (ctx, w) => {
@@ -222,19 +209,21 @@ function bake(group: Group, sub: Group) {
 
 // The props are models (art/station/build_christmas.py makes them in Blender), loaded once
 // and placed by name; the lights and the candle flames are made here, so they can twinkle
-const MODELS = "/models/Christmas.glb";
+// (the second set: art/station/build_winter.py)
+const MODELS = ["/models/Christmas.glb", "/models/ChristmasWinter.glb"];
 
 // Puts a copy of a prop where it goes: at (x, y, z), turned `turn` about the vertical, scaled
-type Placing = [name: string, x: number, y: number, z: number, turn?: number, scale?: number];
+type Placing = [name: string, x: number, y: number, z: number, turn?: number, scale?: number, dip?: number];
 
 export function buildChristmas({ wallZ, sideX, endX, ceilingY, ticketsAt, lockersTop }: StationShape, warm?: (object: Object3D) => Promise<unknown>) {
   const group = new Group();
   const hookY = ceilingY - 0.05;
   const needles = new MeshStandardMaterial({ map: boughTexture(), transparent: true, alphaTest: 0.35, side: DoubleSide, roughness: 0.9, emissive: "#0c2412", emissiveIntensity: 0.6 });
   const bulbs: Bulb[] = [];
-  const bulb = (at: Vector3, mode: Bulb["mode"], size = 1) => bulbs.push({ at, colour: bulbs.length % BULBS.length, mode, phase: Math.random() * Math.PI * 2, size });
-  // (every third bulb on a string blinks; the rest twinkle)
-  const strung = (at: Vector3, i: number, size = 1) => bulb(at, i % 3 === 0 ? "blink" : "twinkle", size);
+  // (hung by hand, so each leans its own way off `dir`, the way its string points them)
+  const DOWN = new Vector3(0, -1, 0);
+  const bulb = (at: Vector3, dir = DOWN, size = 1) =>
+    bulbs.push({ at, dir: dir.clone().normalize().add(new Vector3(Math.random() - 0.5, 0, Math.random() - 0.5).multiplyScalar(0.5)), size });
 
   // The ticket counter's own frame of reference: x along the counter, z out towards the
   // visitor, y up from the floor (the counter faces back along the platform)
@@ -251,34 +240,34 @@ export function buildChristmas({ wallZ, sideX, endX, ceilingY, ticketsAt, locker
   const swags: Placing[] = [];
   const bows: Placing[] = [];
   // (along a wall from `from` to `to`, `turn` facing out from it)
-  const garland = (from: Vector3, to: Vector3, turn: number, span = meta.swagLength, bowed = true) => {
+  // (`dip`: how deep its swags hang, 1 as modelled: less along the walls' tops, clear of the signs)
+  const garland = (from: Vector3, to: Vector3, turn: number, span = meta.swagLength, bowed = true, dip = 1) => {
     const length = from.distanceTo(to);
     const count = Math.max(1, Math.round(length / span));
     const stretch = length / count / meta.swagLength;
     const along = to.clone().sub(from).normalize();
     for (let i = 0; i < count; i += 1) {
       const start = from.clone().addScaledVector(along, (length * i) / count);
-      swags.push(["GarlandSwag", start.x, start.y, start.z, turn, stretch]);
+      swags.push(["GarlandSwag", start.x, start.y, start.z, turn, stretch, dip]);
       if (bowed) bows.push(["GarlandBow", start.x, start.y, start.z, turn]);
-      const place = new Matrix4().makeRotationY(turn).scale(new Vector3(stretch, 1, 1)).setPosition(start);
-      swagBulbs.forEach((point, k) => strung(point.clone().applyMatrix4(place), i * swagBulbs.length + k, 1.2));
+      const place = new Matrix4().makeRotationY(turn).scale(new Vector3(stretch, dip, 1)).setPosition(start);
+      swagBulbs.forEach((point) => bulb(point.clone().applyMatrix4(place), DOWN, 1.5));
     }
     if (bowed) bows.push(["GarlandBow", to.x, to.y, to.z, turn]);
   };
-  garland(new Vector3(endX + 0.3, hookY, wallZ + 0.1), new Vector3(sideX - 0.1, hookY, wallZ + 0.1), 0);
-  garland(new Vector3(sideX - 0.1, hookY, wallZ + 0.1), new Vector3(sideX - 0.1, hookY, wallZ + 4.2), -Math.PI / 2);
+  garland(new Vector3(endX + 0.3, hookY, wallZ + 0.1), new Vector3(sideX - 0.1, hookY, wallZ + 0.1), 0, undefined, true, 0.75);
+  garland(new Vector3(sideX - 0.1, hookY, wallZ + 0.1), new Vector3(sideX - 0.1, hookY, wallZ + 4.2), -Math.PI / 2, undefined, true, 0.75);
   // One over the ticket window, and along the railing at the platform's end (facing in)
   garland(atCounter(-0.75, 2.14, 0.1), atCounter(0.75, 2.14, 0.1), -Math.PI / 2, 1.5);
   const railX = endX + 0.12;
   garland(new Vector3(railX, 1.08, wallZ + 0.15), new Vector3(railX, 1.08, 3.1), Math.PI / 2, 0.9, false); // (no bows: seen from the bench they're right in your face)
 
-  // Lights round the ticket window's frame, up one side and down the other, blinking in turn
-  for (let i = 0; i <= 8; i += 1) {
-    const y = 1.12 + (i / 8) * 0.9;
-    bulb(atCounter(-0.8, y, 0.09), i % 2 ? "blink" : "twinkle");
-    bulb(atCounter(0.8, y, 0.09), i % 2 ? "twinkle" : "blink");
-  }
-  // A string looped along the railing's handrail, chasing towards the view
+  // Lights round the ticket window's frame, up one side and down the other, standing out from it
+  const outOfWall = new Vector3(-1, 0.3, 0);
+  [-0.8, 0.8].forEach((x) => {
+    for (let i = 0; i <= 8; i += 1) bulb(atCounter(x, 1.14 + (i / 8) * 0.88, 0.1), outOfWall, 0.9);
+  });
+  // A string looped along the railing's handrail
   {
     const from = wallZ + 0.2;
     const to = 3.1;
@@ -286,7 +275,7 @@ export function buildChristmas({ wallZ, sideX, endX, ceilingY, ticketsAt, locker
     for (let i = 0; i <= n; i += 1) {
       const k = i / n;
       const sag = Math.abs(Math.sin(k * Math.PI * 6)) * 0.07;
-      bulbs.push({ at: new Vector3(railX + 0.02, 0.99 - sag, from + k * (to - from)), colour: i % BULBS.length, mode: "chase", phase: k, size: 1 });
+      bulb(new Vector3(railX + 0.02, 0.96 - sag, from + k * (to - from)), DOWN, 1.1);
     }
   }
 
@@ -302,7 +291,7 @@ export function buildChristmas({ wallZ, sideX, endX, ceilingY, ticketsAt, locker
       const y = tree.baseY + k * (tree.topY - tree.baseY);
       const r = tree.baseRadius * (1 - k) * 0.95 + 0.04;
       const a = k * turns * Math.PI * 2;
-      strung(new Vector3(treeX + Math.cos(a) * r, y, treeZ + Math.sin(a) * r), i, 0.9);
+      bulb(new Vector3(treeX + Math.cos(a) * r, y, treeZ + Math.sin(a) * r), new Vector3(Math.cos(a), 0.5, Math.sin(a)), 0.9);
     }
   }
   // The star's glow
@@ -356,8 +345,9 @@ export function buildChristmas({ wallZ, sideX, endX, ceilingY, ticketsAt, locker
   };
   // On the side wall by the corner (the posters have the wall over the ticket window), and on
   // the back wall between the events poster and the pigeonholes
-  wreath(sideX - 0.05, 2.45, wallZ + 0.7, -Math.PI / 2, 0.24);
-  wreath(2.3, 2.45, wallZ + 0.05, 0, 0.24);
+  // (each in the middle of its clear stretch of wall, its sprays off everything round it)
+  wreath(sideX - 0.05, 2.45, wallZ + 0.58, -Math.PI / 2, 0.22);
+  wreath(2.08, 2.2, wallZ + 0.05, 0, 0.2);
   mergeFixedParts(group, [starGlow]);
 
   // Where the props go
@@ -385,19 +375,20 @@ export function buildChristmas({ wallZ, sideX, endX, ceilingY, ticketsAt, locker
     ["Poinsettia", -0.25, 0, wallZ + 0.3, 1.7],
     ["Poinsettia", 2.15, 0, wallZ + 0.32, 2.6],
     ["Poinsettia", endX + 0.45, 0, 2.7, 0.9],
-    // Big candy canes either side of the board
-    ["CandyCane", -1.8, 0, wallZ + 0.22, 0.2, 2.2],
-    ["CandyCane", 0.02, 0, wallZ + 0.22, Math.PI - 0.2, 2.2],
+    // Candy canes under the board's ends. Its papers are HTML, drawn over everything in the
+    // scene, so whatever stands there has to stay below them as you see it, or they cut it off
+    ["CandyCane", -1.88, 0, wallZ + 0.4, 0.2, 1.5],
+    ["CandyCane", -0.1, 0, wallZ + 0.4, Math.PI - 0.2, 1.5],
     // A gingerbread man on the bench, by the radio
     ["Gingerbread", endX + 1.2, 0.49, 0.55, Math.PI / 2],
-    // The ticket shop: nutcrackers either side of the counter, and things on it
-    (() => { const at = atCounter(-1.12, 0, 0.35); return ["Nutcracker", at.x, 0, at.z, -Math.PI / 2] as Placing; })(),
-    (() => { const at = atCounter(1.12, 0, 0.35); return ["Nutcracker", at.x, 0, at.z, -Math.PI / 2] as Placing; })(),
-    onCounter("MiniTree", -0.68, 0.27),
-    onCounter("Snowman", -0.44, 0.36, 0.3),
-    onCounter("CandleCluster", 0.42, 0.35, -0.4),
-    onCounter("CandyJar", 0.68, 0.27),
-    onCounter("Gingerbread", 0.24, 0.42, -0.5),
+    // The ticket shop: nutcrackers either side of the counter, and a little on it
+    (() => { const at = atCounter(-1.12, 0, 0.35); return ["NutcrackerSoldier", at.x, 0, at.z, -Math.PI / 2, 2] as Placing; })(),
+    (() => { const at = atCounter(1.12, 0, 0.35); return ["NutcrackerSoldier", at.x, 0, at.z, -Math.PI / 2, 2] as Placing; })(),
+    // And their king, left of the arcade, under the cartridge rack
+    ["NutcrackerKing", -4.02, 0, wallZ + 0.42, 0.35, 2.15],
+    // (only these two on it: the clerk's hand rests, drums and beckons at x 0.28 to 0.54)
+    onCounter("MiniTree", -0.66, 0.3),
+    onCounter("CandyJar", 0.74, 0.3),
     hungOnCounter("Stocking", -0.45),
     hungOnCounter("Stocking", 0.45),
   ];
@@ -442,64 +433,37 @@ export function buildChristmas({ wallZ, sideX, endX, ceilingY, ticketsAt, locker
       });
     });
 
-  // The bulbs, all in one go, each its own colour, and a soft halo round each
-  const bulbGeometry = new SphereGeometry(0.02, 8, 6);
-  bulbGeometry.scale(1, 1.35, 1);
-  const lamps = new InstancedMesh(bulbGeometry, new MeshBasicMaterial({ color: "#ffffff" }), bulbs.length);
-  const place = new Matrix4();
-  bulbs.forEach(({ at, colour, size }, i) => {
-    lamps.setMatrixAt(i, place.makeScale(size, size, size).setPosition(at));
-    lamps.setColorAt(i, BULBS[colour]);
-  });
-  group.add(lamps);
-  const haloColours = new Float32Array(bulbs.length * 3);
-  const haloGeometry = new BufferGeometry();
-  haloGeometry.setAttribute("position", new Float32BufferAttribute(bulbs.flatMap(({ at }) => [at.x, at.y, at.z]), 3));
-  haloGeometry.setAttribute("color", new BufferAttribute(haloColours, 3));
-  const halos = new Points(haloGeometry, new PointsMaterial({ map: glowMap, size: 0.16, vertexColors: true, transparent: true, opacity: 0.55, blending: AdditiveBlending, depthWrite: false }));
-  halos.frustumCulled = false;
-  group.add(halos);
+  // The props and the lights, once the models are in
+  let lights: ReturnType<typeof buildLights> | null = null;
+  const loader = new GLTFLoader();
+  void Promise.all(MODELS.map((url) => loader.loadAsync(url)))
+    .then(async (files) => {
+      const models = new Map<string, Object3D>();
+      files.forEach((file) => file.scene.children.forEach((child) => models.set(child.name, child)));
+      const placed = new Group();
+      props.forEach(([name, x, y, z, turn = 0, scale = 1, dip = 1]) => {
+        const model = models.get(name);
+        if (!model) return;
+        const copy = model.clone();
+        copy.position.set(x, y, z);
+        copy.rotation.set(0, turn, 0);
+        // (the garland stretches along its length only, and hangs as deep as it's asked to)
+        if (name === "GarlandSwag") copy.scale.set(scale, dip, 1);
+        else copy.scale.setScalar(scale);
+        placed.add(copy);
+      });
+      const part = (name: string) => (models.get(name) as Mesh | undefined)?.geometry;
+      const [glass, socket] = [part("BulbGlass"), part("BulbSocket")];
+      const strings = glass && socket ? buildLights(bulbs, glass, socket) : null;
+      if (strings) placed.add(...strings.meshes);
+      await warm?.(placed);
+      lights = strings;
+      group.add(placed);
+    })
+    .catch((error) => console.error("[station] the Christmas models didn't load", error));
 
-  // The props, once the models are in
-  new GLTFLoader().load(MODELS, (gltf) => {
-    const models = new Map<string, Object3D>();
-    gltf.scene.traverse((child) => {
-      if (child.parent === gltf.scene) models.set(child.name, child);
-    });
-    const placed = new Group();
-    props.forEach(([name, x, y, z, turn = 0, scale = 1]) => {
-      const model = models.get(name);
-      if (!model) return;
-      const copy = model.clone();
-      copy.position.set(x, y, z);
-      copy.rotation.set(0, turn, 0);
-      // (the garland stretches along its length only)
-      copy.scale.set(scale, name === "GarlandSwag" ? 1 : scale, name === "GarlandSwag" ? 1 : scale);
-      placed.add(copy);
-    });
-    (warm ? warm(placed) : Promise.resolve()).then(() => group.add(placed));
-  });
-
-  const lit = new Color();
-  let twinkledAt = -1;
   group.userData.update = (t: number, reduced: boolean) => {
-    if (t - twinkledAt < 0.08) return;
-    twinkledAt = t;
-    bulbs.forEach(({ colour, mode, phase }, i) => {
-      let level = 1;
-      if (!reduced) {
-        if (mode === "blink") level = Math.sin(t * 2.4 + phase) > -0.1 ? 1 : 0.12;
-        else if (mode === "chase") level = ((phase * 6 - t * 0.9) % 1 + 1) % 1 < 0.45 ? 1 : 0.18;
-        else level = 0.78 + 0.22 * Math.sin(t * (0.8 + (i % 5) * 0.21) + phase);
-      }
-      lit.copy(BULBS[colour]).multiplyScalar(level);
-      lamps.setColorAt(i, lit);
-      haloColours[i * 3] = lit.r;
-      haloColours[i * 3 + 1] = lit.g;
-      haloColours[i * 3 + 2] = lit.b;
-    });
-    if (lamps.instanceColor) lamps.instanceColor.needsUpdate = true;
-    haloGeometry.attributes.color.needsUpdate = true;
+    lights?.update(t, reduced);
     // The candles flicker; the star breathes
     flames.forEach((flame, i) => {
       const flicker = reduced ? 1 : 0.85 + 0.15 * Math.sin(t * 11 + i * 1.7) * Math.sin(t * 7.3 + i);

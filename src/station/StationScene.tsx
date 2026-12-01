@@ -2950,8 +2950,8 @@ export default function StationScene({ at, heading, onSelect, onTurn, boards, pa
     // a deep colour is far dimmer than the warm white it stands in for]
     const christmasLamps = isChristmasSeason();
     const CHRISTMAS_LAMPS = [
-      { light: new Color("#ff1c0e"), glass: new Color("#f0140c"), strength: 1.7 },
-      { light: new Color("#1ee03c"), glass: new Color("#12c42e"), strength: 1.25 },
+      { light: new Color("#ff0703"), glass: new Color("#f0140c"), strength: 2.3 },
+      { light: new Color("#04f02a"), glass: new Color("#12c42e"), strength: 1.7 },
     ];
     const LAMP_HOLD = 5; // s in each colour
     const LAMP_CHANGE = 2; // s going from one to the other
