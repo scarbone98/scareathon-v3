@@ -142,7 +142,7 @@ const CLOSE_ENCOUNTERS_URL = "https://sclondon.github.io/CloseEncounters/build/i
 // the server's /october-valley/ws.
 // Downhill penguin racing (github.com/Sclondon/PenguinSlide), in testing. Its race rooms are
 // the server's /penguins/ws.
-const PENGUIN_SLIDE_URL = "https://sclondon.github.io/PenguinSlide/build/index.html?v=4027f65";
+const PENGUIN_SLIDE_URL = "https://sclondon.github.io/PenguinSlide/build/index.html?v=08c7c73";
 const OCTOBER_VALLEY_URL = "https://sclondon.github.io/OctoberValley/build/index.html?v=dc264d1";
 // Roguelike Space Invaders on a diorama table (github.com/Sclondon/DenverVsTheUniverse), in testing.
 const DENVER_VS_URL = "https://sclondon.github.io/DenverVsTheUniverse/build/index.html?v=075aa17";
@@ -329,6 +329,62 @@ export function sendSessionWhenReady(iframe: HTMLIFrameElement, gameUrl: string)
   };
   window.addEventListener("message", handleMessage);
   return () => window.removeEventListener("message", handleMessage);
+}
+
+// Answers Fish & Slips' "PLAYER_NAME_PLEASE" with the signed-in player's username (null for
+// a guest), and again if someone signs in or out. Only ever the username: never the session,
+// and never an email if there's no username. It's for show, not proof of who anyone is.
+export function sendNameWhenAsked(iframe: HTMLIFrameElement, gameUrl: string) {
+  const expectedOrigin = getUrlOrigin(gameUrl);
+  let asked = false;
+  let sentFor: string | null | undefined; // whose name it has (null for a guest)
+  let fetching: string | null = null; // whose name is on its way
+  let turn = 0;
+
+  const send = async (userId: string | null) => {
+    // asking again mustn't throw away a slow answer
+    if (userId && fetching === userId) return;
+    const mine = ++turn;
+    fetching = userId;
+    let name: string | null = null;
+    if (userId) {
+      const response = await fetchWithAuth("/user").catch(() => null);
+      if (mine === turn) fetching = null;
+      if (!response?.ok) return; // it asks again
+      const username = (await response.json().catch(() => null))?.data?.username;
+      name = typeof username === "string" && username ? username : null;
+    }
+    if (mine !== turn) return; // someone has signed in or out since
+    sentFor = userId;
+    iframe.contentWindow?.postMessage({ type: "PLAYER_NAME", name }, expectedOrigin);
+  };
+
+  const handleMessage = async (e: MessageEvent) => {
+    if (!isTrustedGameMessage(iframe, e, expectedOrigin)) return;
+    if (!isArcadeMessage(e.data) || e.data.type !== "PLAYER_NAME_PLEASE") return;
+    asked = true;
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    void send(session?.user?.id ?? null);
+  };
+  window.addEventListener("message", handleMessage);
+
+  const {
+    data: { subscription },
+  } = supabase.auth.onAuthStateChange((_event, session) => {
+    const userId = session?.user?.id ?? null;
+    if (!asked || userId === (fetching ?? sentFor)) return;
+    // the old name goes at once, even if the new one can't be fetched
+    void send(null);
+    // outside the callback, where Supabase can't be called
+    if (userId) setTimeout(() => void send(userId), 0);
+  });
+  return () => {
+    window.removeEventListener("message", handleMessage);
+    subscription.unsubscribe();
+    turn++;
+  };
 }
 
 // 8 Bit Evil Returns V2's co-op lobby asks the page to share a room's invite
@@ -1670,6 +1726,7 @@ export function createArcadeGames(): MachineData[] {
           url={PENGUIN_SLIDE_URL}
           desktopAspectRatio={16 / 9}
           reservedVerticalSpace={GAME_TOOLBAR_HEIGHT}
+          onLoad={(iframe) => sendNameWhenAsked(iframe, PENGUIN_SLIDE_URL)}
         />
       ),
     },
