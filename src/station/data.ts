@@ -232,11 +232,13 @@ export function useScareboard(year: number | null, enabled: boolean, event: Seas
   });
 }
 
-export function useCalendar(enabled: boolean) {
-  const { calendarYear, event } = eventState();
+// (no-cache: the browser's own copy can be a minute or two old, which would hide an admin's
+// change to the calendar; these are only asked for when react-query's copy is old or dropped)
+export function useCalendar(enabled: boolean, event: SeasonEvent = featuredEvent()) {
+  const { calendarYear } = eventState();
   return useQuery<{ data: CalendarDay[] }>({
     queryKey: ["calendar", event.id, calendarYear],
-    queryFn: () => fetchWithAuth(`/calendar${eventQuery(event)}`, { headers: { "Content-Type": "application/json" } }).then((r) => readJson(r, "Calendar")),
+    queryFn: () => fetchWithAuth(`/calendar${eventQuery(event)}`, { cache: "no-cache", headers: { "Content-Type": "application/json" } }).then((r) => readJson(r, "Calendar")),
     enabled,
     retry: (count, error) => !needsSignIn(error) && count < 2,
     staleTime: 1000 * 60 * 60,
@@ -247,7 +249,7 @@ export function useTodayMovie(enabled: boolean) {
   const { calendarYear, day, event } = eventState();
   return useQuery<{ data?: Movie }>({
     queryKey: ["calendar", event.id, calendarYear, "day", day],
-    queryFn: () => fetchWithAuth(`/calendar/${day}${eventQuery(event)}`, { headers: { "Content-Type": "application/json" } }).then((r) => readJson(r, "Today's movie")),
+    queryFn: () => fetchWithAuth(`/calendar/${day}${eventQuery(event)}`, { cache: "no-cache", headers: { "Content-Type": "application/json" } }).then((r) => readJson(r, "Today's movie")),
     enabled,
     retry: (count, error) => !needsSignIn(error) && count < 2,
     staleTime: 1000 * 60 * 30,

@@ -1,6 +1,6 @@
 import pool from '../db/mockDB.js';
 import calendarSheet from '../db/google-sheets.js';
-import { clearCalendarCache } from './calendar.js';
+import { clearCalendarCache, reorderCalendar } from './calendar.js';
 import { isAdminUser } from './inbox.js';
 import { latestUnlockedDay } from '../utils/agentTokens.js';
 import {
@@ -301,6 +301,25 @@ export default async function routes(fastify) {
         admin.post('/refresh-calendar', async () => {
             clearCalendarCache();
             return { data: { refreshed: true } };
+        });
+
+        // Put the films on different nights: { films: [{ day, title }, ...] }, every film in its
+        // new order, with the night it was on
+        admin.put('/calendar-order', async (request, reply) => {
+            const event = eventFromQuery(request.query);
+            if (!event) return reply.code(400).send({ error: 'Unknown event' });
+            const films = request.body?.films;
+            if (!Array.isArray(films) || films.length !== event.lastDay
+                || films.some(film => typeof film?.day !== 'number' || !parseDay(film.day, event) || typeof film.title !== 'string')) {
+                return reply.code(400).send({ error: `Send all ${event.lastDay} films, each with its day and title` });
+            }
+            try {
+                return { data: await reorderCalendar(pool, films, event) };
+            } catch (error) {
+                if (error.statusCode === 409) return reply.code(409).send({ error: error.message });
+                admin.log.error(error);
+                return reply.code(500).send({ error: 'Could not save the new order' });
+            }
         });
 
         // Copy the sheet-era seasons and winners into the database (safe to run again: it

@@ -68,6 +68,10 @@ vent shows NO SIGNAL bars, shaking the phone rocks the machine, drops dust and c
   (December 1 to 25). `server/scripts/create-christmathon-2026.mjs` makes the 2026 tab from
   `christmathon-2026.csv` (run it without `--create` first to check the list). A blank `lowResUrl` (poster)
   cell is filled from TMDB by the server (`loadCalendarWithPosters`), so a tab made without posters still shows them.
+- **Rearranging the films**: admins get a poster grid under the event's standings (`things/MovieOrderPanel.tsx`);
+  dragging or tapping swaps two nights. Save (`PUT /scareathon/admin/calendar-order`, `reorderCalendar`) writes only
+  the tab's `day` column, so the sheet's rows can end up out of date order (the site doesn't mind). Watches are
+  stored by night, so it moves them with their films; changing `day` by hand in the sheet does not.
 - **Decorations** come down and go up by month (Eastern time): Halloween in October (`halloween.ts`), autumn
   from November 1 to the day before Thanksgiving (`autumn.ts`), Christmas from Thanksgiving to December 31
   (`christmas.ts`; the snow outside too). `stationSeason()` in `halloween.ts` decides; `?season=` overrides it. Each is one file plus lines marked

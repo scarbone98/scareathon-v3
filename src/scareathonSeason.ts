@@ -119,6 +119,25 @@ export function useRefreshCalendar() {
   });
 }
 
+// Put the films on different nights: every film in its new order, with the night it was on.
+// Done once the calendar on screen is the new one (or, if it was refused, the current one).
+export function useReorderCalendar(event: SeasonEvent) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (films: { day: number; title: string }[]) =>
+      fetchWithAuth(`/scareathon/admin/calendar-order${eventQuery(event)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ films }),
+      }).then((r) => readData<{ moved: number }>(r, "Could not save the new order")),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["calendar"] }),
+        queryClient.invalidateQueries({ queryKey: ["scareathon", "me"] }),
+      ]),
+  });
+}
+
 export function useImportHistory() {
   return useAdminWrite(() => fetchWithAuth("/scareathon/admin/import-history", { method: "POST" }), "Could not import the history");
 }
