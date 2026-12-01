@@ -160,9 +160,10 @@ const ONE_MAN_BAND_URL = "https://sclondon.github.io/OneManBand/build/index.html
 const CAULDRON_URL = "https://sclondon.github.io/HubbleBubble/build/index.html?v=234a756";
 // A raccoon 3D platformer on a Pacific Northwest hill, after Banjo-Kazooie (github.com/Sclondon/Ringtail), in testing.
 const RINGTAIL_URL = "https://sclondon.github.io/Ringtail/build/index.html?v=8426624";
-// A felt mouse in a mug of cocoa, after a photo of a real one: he pops out of the foam and you walk him about a
-// kitchen counter decorated for Christmas (stick, jump, interact). No score (github.com/Sclondon/FeltMouse).
-const FELT_MOUSE_URL = "https://sclondon.github.io/FeltMouse/build/index.html?v=9a8c12e";
+// Mouse in the House (Felt Mouse until 2026-12-01; the repo and link keep that name): a felt mouse who lives in a mug
+// of cocoa explores a kitchen decorated for Christmas, finds star cookies and keeps away from the cat (stick, jump,
+// interact). No score (github.com/Sclondon/FeltMouse).
+const MOUSE_IN_THE_HOUSE_URL = "https://sclondon.github.io/FeltMouse/build/index.html?v=dd14eeb";
 // Fish Viewer: pick any of Gulp's sea life (158 kinds) and watch it swim about open water. No score
 // (github.com/Sclondon/FishViewer).
 const FISH_VIEWER_URL = "https://sclondon.github.io/FishViewer/build/index.html?v=70dd02a";
@@ -1605,23 +1606,23 @@ export function createArcadeGames(): MachineData[] {
     },
     // A small toy of a game. No scores.
     {
-      name: "Felt Mouse",
+      name: "Mouse in the House",
       added: "2026-11-22T14:00:00-07:00",
       availableOnMobile: true,
-      videoUrl: "/game-recordings/FeltMouse.mp4",
+      videoUrl: "/game-recordings/MouseInTheHouse.mp4",
       featured: 3,
       hasLeaderboard: false,
       cartridge: {
         color: "#b3261e",
-        tagline: "A little felt mouse on a Christmas kitchen counter. Walk him about.",
+        tagline: "Find the cookies. Mind the cat.",
         font: { family: "Fredoka" },
-        about: { released: "2026", players: "1 player", genre: "Toy", developer: "sclondon" },
-        backNote: "He lives in the cocoa mug. Hop onto the presents, toss his candy, then send him home to the foam.",
+        about: { released: "2026", players: "Single player", genre: "Adventure", developer: "sclondon" },
+        backNote: "If the cat stares, run. It can't fit under the stove, the fridge or the table.",
       },
       game: (
         <GameRenderer
-          title="Felt Mouse"
-          url={FELT_MOUSE_URL}
+          title="Mouse in the House"
+          url={MOUSE_IN_THE_HOUSE_URL}
           reservedVerticalSpace={GAME_TOOLBAR_HEIGHT}
         />
       ),
