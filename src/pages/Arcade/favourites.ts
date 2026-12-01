@@ -1,6 +1,7 @@
 // Favourite cartridges: starred with the star key on the arcade's terminal, and remembered on
-// this device. They lead the shelf and the index of every game, in a group of their own, and
-// the arcade opens on the first of them. Open views hear of a change through FAVOURITES_EVENT.
+// this device. They come straight after the featured games on the shelf and in the index of every
+// game, in a group of their own (a featured one stays with the featured games), and the arcade
+// opens on the first of them. Open views hear of a change through FAVOURITES_EVENT.
 import { useEffect, useState } from "react";
 
 export const FAVOURITES_EVENT = "arcade:favourites";
