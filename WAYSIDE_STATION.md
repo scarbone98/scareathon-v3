@@ -129,6 +129,13 @@ vent shows NO SIGNAL bars, shaking the phone rocks the machine, drops dust and c
 - **Lights** (`christmasLights.ts`): GameCommon's `christmas-lights` brought to three.js. Every string is one set
   of copies in three draws with two small shaders, animated from the time alone. The old bulbs never changed colour,
   and on the walls only one in three blinked. With reduced motion they stay lit in one colour.
+- **The paper snowflakes swing as you turn**: "The snowflakes need to react to the room turning likw the halloween
+  streamers did" (the user, 2026-12-01). They use the streamers' own motion, moved unchanged into `swing.ts`: a
+  pendulum pushed by how far the camera's yaw turned each frame (a jump of half a radian or more doesn't count), each
+  by one of three amounts, towards +x for a turn that adds to the yaw. Each swings with its thread from the canopy.
+  Reduced motion: turning doesn't set them off. Claude's picks: they swing exactly along x (the streamers' lines lean
+  a little off that); each one's furthest swing (62 to 74 degrees) keeps it 5 cm off the canopy; the streamers' swing
+  when a finger is dragged across them wasn't asked for, so it isn't on the snowflakes.
 - **The board's papers are HTML, drawn over everything in the scene.** Anything standing before the board must stay
   below or beside them as seen on the screen, or they cut it off: that's what clipped the candy canes.
 - **A phone's hub camera stands back at about z 2.7**, not at `HUB.pos`. Place things that must not cover something

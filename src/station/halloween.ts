@@ -19,6 +19,7 @@ import {
   SRGBColorSpace,
   Vector3,
 } from "three";
+import { pushByTurn, swing, SWING_MOST, type Swinging, turnWatcher } from "./swing.ts";
 
 // Halloween decorations for the station, up through October only: a garland of black and
 // orange paper bats along the ceiling corners, jack-o'-lanterns about the platform, green and
@@ -341,7 +342,7 @@ export function buildHalloween({ wallZ, sideX, endX, edgeZ, ceilingY, ticketsAt,
     });
   // (each hangs from a pivot at its hook on the wall, turning about the line between its
   // two hooks: brushed by a finger, it swings like a skipping rope and settles)
-  const hung: { pivot: Group; axis: Vector3; push: Vector3; low: Vector3; angle: number; speed: number }[] = [];
+  const hung: (Swinging & { pivot: Group; axis: Vector3; push: Vector3; low: Vector3 })[] = [];
   const firstX = endX + 0.9;
   const strung = 9;
   const step = (sideX - 0.6 - firstX) / (strung - 1);
@@ -358,7 +359,7 @@ export function buildHalloween({ wallZ, sideX, endX, edgeZ, ceilingY, ticketsAt,
     group.add(pivot);
     const axis = to.clone().sub(from).normalize();
     // (push: the way its lowest point goes as the angle grows)
-    hung.push({ pivot, axis, push: new Vector3().crossVectors(axis, new Vector3(0, -1, 0)).normalize(), low: from.clone().lerp(to, 0.5).setY(hookY - sag), angle: 0, speed: 0 });
+    hung.push({ pivot, axis, push: new Vector3().crossVectors(axis, new Vector3(0, -1, 0)).normalize(), low: from.clone().lerp(to, 0.5).setY(hookY - sag), angle: 0, speed: 0, most: SWING_MOST });
   }
   // Underfoot: lengths that have come down, lying where they fell, a curl lifting here and there
   // (none now: the floor's left to the leaves, the papers and the ticket stubs. The makings
@@ -410,31 +411,18 @@ export function buildHalloween({ wallZ, sideX, endX, edgeZ, ceilingY, ticketsAt,
     });
   };
   let movedAt = -1;
-  let facing: number | null = null;
+  const turnedBy = turnWatcher();
   // (yaw: the way you're facing, round the upright: turning stirs the air, and the
   // streamers overhead swing with it)
   const moveStreamers = (t: number, yaw?: number) => {
     const dt = movedAt < 0 ? 0 : Math.min(t - movedAt, 0.05);
     movedAt = t;
     if (yaw !== undefined) {
-      let turned = facing === null ? 0 : yaw - facing;
-      facing = yaw;
-      if (turned > Math.PI) turned -= Math.PI * 2;
-      if (turned < -Math.PI) turned += Math.PI * 2;
-      // (a jump, not a turn: you've been put somewhere else)
-      if (Math.abs(turned) > 0.0005 && Math.abs(turned) < 0.5) {
-        hung.forEach((one, i) => {
-          one.speed = Math.max(-6, Math.min(6, one.speed + turned * (1.6 + (i % 3) * 0.35) * Math.sign(one.push.x || 1)));
-        });
-      }
+      const turned = turnedBy(yaw);
+      if (turned) hung.forEach((one, i) => pushByTurn(one, turned, i, Math.sign(one.push.x || 1)));
     }
     hung.forEach((one) => {
-      if (!one.angle && !one.speed) return;
-      // A pendulum, with the air's drag on the paper
-      one.speed += (-9 * Math.sin(one.angle) - 1.1 * one.speed) * dt;
-      one.angle = Math.max(-1.3, Math.min(1.3, one.angle + one.speed * dt));
-      if (Math.abs(one.angle) < 0.002 && Math.abs(one.speed) < 0.01) one.angle = one.speed = 0;
-      one.pivot.quaternion.setFromAxisAngle(one.axis, one.angle);
+      if (swing(one, dt)) one.pivot.quaternion.setFromAxisAngle(one.axis, one.angle);
     });
     lying.forEach((one) => {
       if (!one.vx && !one.vz && !one.spin) return;
