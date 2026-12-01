@@ -969,7 +969,7 @@ meta["tallTree"] = {"starY": STAR, "bulbs": bulbs}
 # (from the post's foot, the lamp's own origin. The post: 5.5 cm at 0.3 m up, 3.5 cm at 3.9 m)
 p = Prop("PoleGarland")
 post = lambda z: 0.055 - 0.02 * (z - 0.3) / 3.6
-BOTTOM, TOP, PITCH, ROPE = 0.42, 3.5, 0.3, 0.016
+BOTTOM, TOP, PITCH, ROPE = 0.43, 3.5, 0.25, 0.017
 FENCE_AT = 0.9  # (the fence's rail passes at this height, on the -y side here: the scene stands it turned half round)
 PINES = [lin("#23552f"), lin("#2c6a3a"), lin("#38804a")]  # (lighter than the walls' fir: seen from across the line)
 
@@ -987,25 +987,27 @@ def rope_at(z):
 steps = int((TOP - BOTTOM) / PITCH * 16)
 p.tube([rope_at(BOTTOM + (TOP - BOTTOM) * i / steps)[0] for i in range(steps + 1)], ROPE, PINES[0], segs=5)
 sprigs = []
-count = int((TOP - BOTTOM) / PITCH * 15)
+count = int((TOP - BOTTOM) / PITCH * 16)
 for i in range(count):
     z = BOTTOM + (TOP - BOTTOM) * (i + 0.5) / count
     c, out = rope_at(z)
     shade = PINES[rng.randrange(3)]
-    for k in range(7):
+    for k in range(9):
         d = Vector((rng.gauss(0, 1), rng.gauss(0, 1), rng.gauss(0, 1))).normalized()
         if d.dot(out) < 0.12:  # never back into the post
             d = (d - out * (d.dot(out) - 0.12 - rng.random() * 0.4)).normalized()
-        L, w = 0.06 + rng.random() * 0.035, 0.011
+        L, w = 0.065 + rng.random() * 0.04, 0.013
         side = d.cross(Vector((0.3, 0.1, 1))).normalized()
         up = d.cross(side)
         ring = [c + (side * math.cos(t) + up * math.sin(t)) * w for t in (0, math.tau / 3, 2 * math.tau / 3)]
         tip = c + d * L
+        if tip.y < -0.075 and abs(tip.z - FENCE_AT) < 0.12:
+            continue  # (the fence's rail is there)
         vs = p.poly(ring + [tip], [(0, 1, 3), (1, 2, 3), (2, 0, 3), (2, 1, 0)], tint(shade, 0.75))
         vs[3][p.col] = lin("#62a765") if rng.random() < 0.3 else shade
 prop_object(p)
 pole = []
-M_ = int((TOP - BOTTOM - 0.1) / PITCH * 4)
+M_ = int((TOP - BOTTOM - 0.1) / PITCH * 2.7)
 for i in range(M_):
     z = BOTTOM + 0.05 + (TOP - BOTTOM - 0.1) * (i + 0.5) / M_
     if abs(z - FENCE_AT) < 0.07:

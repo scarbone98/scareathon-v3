@@ -273,7 +273,7 @@ const FLAKES: [number, number, number, number, number][] = [
   // towards the ticket counter
   [1.0, 3.6, 0.35, 0.28, 2], [1.45, 3.42, 1.05, 0.32, 0], [2.2, 3.62, 0.2, 0.26, 3], [2.3, 3.5, 1.5, 0.28, 1], [3.3, 3.62, 1.9, 0.28, 0],
   // and towards the tracks, either side of the plaque over the arch
-  [-1.65, 3.32, 2.75, 0.28, 3], [-0.15, 3.45, 2.7, 0.26, 2],
+  [-1.65, 3.32, 2.64, 0.28, 3], [-0.15, 3.45, 2.64, 0.26, 2],
 ];
 
 // The snow globe's glass: clear, but for its rim and the shine of the room's lamps on it.
@@ -620,7 +620,8 @@ export function buildChristmas({ wallZ, sideX, endX, ceilingY, ticketsAt, locker
         ground.position.set(...RISE);
         const him = outside.clone();
         const his = (him.material as MeshStandardMaterial).clone();
-        his.emissive.set("#1c2433");
+        his.emissive.set("#7483a6");
+        his.emissiveMap = his.map;
         his.fog = false;
         him.material = his;
         him.position.set(RISE[0], RISE[1] + WINTER_META.riseHeight - 0.03, RISE[2]);

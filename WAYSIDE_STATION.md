@@ -24,7 +24,7 @@ the same build) and will become the only UI once scareathon.rip redirects here.
 ## The place
 
 Left to right along the back wall: end of the platform (railing, backless bench, scenic view) · lockers
-(your wardrobe; your locker's door opens when you arrive) with an aquarium on top and a bracket clock · a small cartridge rack ·
+(your wardrobe; your locker's door opens when you arrive) with an aquarium on top and a four-faced bracket clock (`stationClock.ts`) · a small cartridge rack ·
 the arcade cabinet (ARCADE sign, scoreboard above; a trap door in the floor before it) · the bulletin board (home) under the WAYSIDE STATION
 sign · the Scareathon poster and a flyer stand · the pigeonhole inbox · the settings register on a lectern.
 A side wall on the right holds the ticket counter (sign in / item shop). Track side: stone arches, rails,
@@ -105,6 +105,39 @@ vent shows NO SIGNAL bars, shaking the phone rocks the machine, drops dust and c
   and edit them; and the user asked for nicer props (2026-11-22).
 - **Alternatives**: the code-built sprays of fir and cones the first Christmas dressing used (kept only for the
   two wreaths); one file per prop (more requests, nothing gained).
+
+### The second set of Christmas models, and the four-faced clock (2026-12-01)
+
+- **The user's list, in their words**: the overhead lights "should switch between red and green"; "Theres too much
+  on the ticket counter it clips the merchants hands"; the poinsettias "are ugly and have floating bits and look to
+  simple"; "the candy canes are clipping into the wall"; "there should be another nutcracker to the left of the
+  arcade"; "the wreaths on the walls shouldnt clip things"; "the garland needs color changing blinky lights (check
+  game common)"; "cutout snowflakes hanging from the ceiling"; "a big snowglobe on top of the locker", "a snow man to
+  the right of the bulletin board, and one outside you can see from the bench view"; "The arcade, christmathon, and
+  wayside station signs should have be replaced with wintery versions"; "The Christmas tree needs to be bigger and
+  taller, and the clock needs a 4 faced design with a decorative ribbon on top of it"; "The light pole on the reverse
+  side should also be wrapped in garland". No concept art was asked for.
+- **Claude's picks**: 5 s in each lamp colour and 2 s to change, neighbours opposite, a tap in season swaps that lamp
+  to the other colour; only the little tree and the candy jar stay on the counter; GameCommon's king by the arcade and
+  its soldiers at the counter; a tree 2.8 m tall (it was 2.05; taller than that its star is in front of the clock);
+  the conductor and top-hat snowmen; how the signs look; **the clock is up all year, its ribbon only at Christmas**.
+- **Models**: `art/station/build_winter.py` (it saves `winter.blend`, the painted pictures and `winter_meta.json`)
+  makes `ChristmasWinter.glb` (about 3.7 MB) and `StationClock.glb`. Colour is in painted pictures; the tall tree and the lamp post's
+  garland are coloured by the point, like the first set's firs. Copy `winter_meta.json`'s numbers into
+  `WINTER_META` in `christmasMeta.ts` after a rebuild. The nutcrackers' picture is baked from GameCommon's:
+  its shader adds each part's colour in the game, and parts of different colours share the same spots in it.
+- **Lights** (`christmasLights.ts`): GameCommon's `christmas-lights` brought to three.js. Every string is one set
+  of copies in three draws with two small shaders, animated from the time alone. The old bulbs never changed colour,
+  and on the walls only one in three blinked. With reduced motion they stay lit in one colour.
+- **The board's papers are HTML, drawn over everything in the scene.** Anything standing before the board must stay
+  below or beside them as seen on the screen, or they cut it off: that's what clipped the candy canes.
+- **A phone's hub camera stands back at about z 2.7**, not at `HUB.pos`. Place things that must not cover something
+  else on the screen by projecting them with the real camera once it has stopped moving.
+- A garland swag runs along its own +x: turned `Math.PI / 2` it runs towards -z, so hang it from its +z end (the
+  railing's was hung backwards). Check clipping on the triangles, not by eye: that, needles in the canopy, bows
+  in the walls and a rope sunk into the lamp post all passed the pictures.
+- **Retired, kept**: the old clock and paper snowflake in `src/station/retired/`; the old tree, poinsettia,
+  nutcracker and small globe are still in `Christmas.glb`, unused, as are the snowman and gingerbread man off the counter (the bench's gingerbread man is still up).
 
 ## Running and testing locally
 
