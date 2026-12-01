@@ -8,6 +8,7 @@ import { pixel } from "../style/theme.ts";
 import { AvatarView } from "../../components/avatar/AvatarView";
 import type { GoTo } from "../stops.ts";
 import ScareathonAdminPanel from "../../components/ScareathonAdminPanel";
+import MovieOrderPanel from "./MovieOrderPanel";
 import { useScareathonMe } from "../../scareathonSeason";
 import { getAvatarCompositePublicUrl } from "../../components/avatar/avatarComposite";
 import { useIsMobileArcade } from "../../pages/Arcade/games";
@@ -279,6 +280,7 @@ function Standings({ signedIn, event }: { signedIn: boolean; event: SeasonEvent 
           />
         );
       })}
+      {me?.isAdmin && <MovieOrderPanel key={event.id} className="mt-4" event={event} />}
       {me?.isAdmin && <ScareathonAdminPanel className="mt-4" seasonEvent={event} />}
     </>
   );

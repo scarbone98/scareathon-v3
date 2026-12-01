@@ -23,6 +23,10 @@ export function clearCalendarCache() {
 // An event's calendar is a tab of the sheet: Calendar-<year> (the Scareathon's October),
 // Christmathon-<year> (December 1 to 25). Ask for one with ?event=.
 export async function loadCalendarData(year = getCalendarYear(), event = EVENTS.scareathon) {
+    return (await readCalendarTab(year, event)).data;
+}
+
+async function readCalendarTab(year, event) {
     const sheetTitle = `${event.sheetPrefix}-${year}`;
     const doc = await calendarSheet();
     const sheet = doc?.sheetsByTitle[sheetTitle];
@@ -50,7 +54,73 @@ export async function loadCalendarData(year = getCalendarYear(), event = EVENTS.
     if (data.slice(1).some(day => !day)) {
         throw new Error(`${sheetTitle} must contain one movie for every day from 1 to ${event.lastDay}`);
     }
-    return data;
+    return { sheet, rows, data };
+}
+
+// Put an event's films on different nights. `films` is every film in its new order, each as
+// { day, title }: the night it was on and its title, so an order made from an out-of-date
+// calendar is turned down (409) rather than scrambling the sheet.
+// Only the tab's day column is written, in one all-or-nothing request: the rest of a film's
+// row stays with it. Watches are kept by night, so each moves with its film, in a
+// transaction that only commits once the sheet is saved.
+export async function reorderCalendar(db, films, event, year = getCalendarYear()) {
+    const client = await db.connect();
+    try {
+        await client.query('BEGIN');
+        // (one rearrangement at a time)
+        await client.query("SELECT pg_advisory_xact_lock(hashtext('calendar_order'))");
+        const { sheet, rows, data } = await readCalendarTab(year, event);
+
+        const newDays = new Map(films.map((film, index) => [film.day, index + 1]));
+        if (films.length !== event.lastDay || newDays.size !== event.lastDay
+            || films.some(film => data[film.day]?.title !== film.title)) {
+            const error = new Error('The calendar has changed since you opened it, so nothing was saved. Here it is now: make your changes again.');
+            error.statusCode = 409;
+            throw error;
+        }
+
+        const moved = [...newDays].filter(([from, to]) => from !== to).map(([from]) => from);
+        if (moved.length > 0) {
+            // Taken out, then put back: moved in place, two nights swapping would collide
+            const { rows: watches } = await client.query(`
+                DELETE FROM scareathon_watches
+                WHERE season = $1 AND event = $2 AND day = ANY($3::int[])
+                RETURNING user_id, day, created_at
+            `, [year, event.id, moved]);
+            if (watches.length > 0) {
+                await client.query(`
+                    INSERT INTO scareathon_watches (user_id, season, day, event, created_at)
+                    SELECT w.user_id, $1::int, w.day, $2::text, w.created_at
+                    FROM unnest($3::uuid[], $4::int[], $5::timestamptz[]) AS w (user_id, day, created_at)
+                    ON CONFLICT DO NOTHING
+                `, [year, event.id, watches.map(watch => watch.user_id),
+                    watches.map(watch => newDays.get(Number(watch.day))), watches.map(watch => watch.created_at)]);
+            }
+
+            const column = sheet.headerValues.indexOf('day');
+            const rowIndexes = rows.map(row => row.rowNumber - 1);
+            await sheet.loadCells({
+                startRowIndex: Math.min(...rowIndexes),
+                endRowIndex: Math.max(...rowIndexes) + 1,
+                startColumnIndex: column,
+                endColumnIndex: column + 1,
+            });
+            for (const row of rows) {
+                const from = Number(row.get('day'));
+                const to = newDays.get(from);
+                if (to !== from) sheet.getCell(row.rowNumber - 1, column).value = to;
+            }
+            await sheet.saveUpdatedCells();
+        }
+        await client.query('COMMIT');
+        return { moved: moved.length };
+    } catch (error) {
+        await client.query('ROLLBACK').catch(() => {});
+        throw error;
+    } finally {
+        client.release();
+        clearCalendarCache();
+    }
 }
 
 // The calendar with every blank poster filled from TMDB (the Christmathon tab was made
