@@ -2,11 +2,12 @@ import pool from '../db/mockDB.js';
 
 // Cartridges sold at the ticket counter: off the arcade's shelf until bought. Which carts
 // those are, and what they play, is the arcade's (src/pages/Arcade/games.tsx: `name` here is
-// the cart's name there); this keeps what each costs and who owns which.
+// the cart's name there); this keeps what each costs and who owns which. Snow Globe
+// ('snow_globe') was sold here until it was opened to everyone (2026-12-01): its rows stay in
+// user_carts, and cartState leaves them out.
 
 export const CARTS = [
     { key: 'mystery', name: '???', price: 250 },
-    { key: 'snow_globe', name: 'Snow Globe', price: 200 },
 ];
 const BY_KEY = new Map(CARTS.map((cart) => [cart.key, cart]));
 

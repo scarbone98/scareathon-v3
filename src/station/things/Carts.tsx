@@ -6,15 +6,16 @@ import { fetchWithAuth } from "../../fetchWithAuth";
 import type { ExtraShopItem } from "../../components/avatar/AvatarShop";
 import { unlockCart } from "../../pages/Arcade/unlocks";
 
-// Cartridges sold at the ticket counter ("???", Snow Globe): off the arcade's shelf until
+// Cartridges sold at the ticket counter ("???"): off the arcade's shelf until
 // bought. In the item shop they're wares like any other (useCartShopItems). A cart you own
 // goes on the shelf the way a secret one does once its code is typed in (Arcade/unlocks.ts):
 // remembered on this device, and put back from your account wherever else you sign in.
 
 type CartState = { catalog: { key: string; name: string; price: number }[]; owned: string[] };
 
-// Each cart's label picture, for the shop
-const PICTURES: Record<string, string> = { mystery: "/game-recordings/stills/Mystery.jpg", snow_globe: "/game-recordings/stills/SnowGlobe.jpg" };
+// Each cart's label picture, for the shop. Only the ones here are sold: Snow Globe used to be, and
+// is open to everyone now, so it stays out of the shop even if the server still lists it
+const PICTURES: Record<string, string> = { mystery: "/game-recordings/stills/Mystery.jpg" };
 
 async function readCarts(response: Response) {
   const body = await response.json().catch(() => ({}));
@@ -45,7 +46,7 @@ export function useCarts(signedIn: boolean) {
 export function useCartShopItems(): ExtraShopItem[] {
   const { data, buy } = useCarts(true);
   if (!data) return [];
-  return data.catalog.map((cart) => {
+  return data.catalog.filter((cart) => PICTURES[cart.key]).map((cart) => {
     const mine = data.owned.includes(cart.key);
     return {
       id: `cart-${cart.key}`,
@@ -53,7 +54,7 @@ export function useCartShopItems(): ExtraShopItem[] {
       category: "games",
       categoryLabel: "Arcade cartridge",
       categoryPlural: "Games",
-      icon: PICTURES[cart.key] ?? "",
+      icon: PICTURES[cart.key],
       price: cart.price,
       owned: mine,
       previewing: false,

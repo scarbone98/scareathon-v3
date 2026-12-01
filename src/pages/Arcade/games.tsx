@@ -64,7 +64,7 @@ export type MachineData = {
   // shelf, LOCKED once plugged in, and it won't play (set by createArcadeGames, not written here).
   // "wayside": WaysideOS, a code prompt on the cabinet's screen (ArcadeV2/waysideOS.ts).
   // secret: off the shelf until its code is typed into WaysideOS (Arcade/unlocks.ts), or,
-  // for "???" and Snow Globe, until it's bought at the station's ticket counter.
+  // for "???", until it's bought at the station's ticket counter.
   secret?: boolean;
   special?: "mystery" | "shuffle" | "locked" | "wayside";
   // Label colour and one-line pitch for the /arcade-v2 cartridge shelf.
@@ -161,7 +161,7 @@ const CAULDRON_URL = "https://sclondon.github.io/HubbleBubble/build/index.html?v
 // A raccoon 3D platformer on a Pacific Northwest hill, after Banjo-Kazooie (github.com/Sclondon/Ringtail), in testing.
 const RINGTAIL_URL = "https://sclondon.github.io/Ringtail/build/index.html?v=8426624";
 // A felt mouse in a mug of cocoa, after a photo of a real one: he pops out of the foam and you walk him about a
-// kitchen counter decorated for Christmas (stick, jump, interact). No score (github.com/Sclondon/FeltMouse). Secret: MOUSE.
+// kitchen counter decorated for Christmas (stick, jump, interact). No score (github.com/Sclondon/FeltMouse).
 const FELT_MOUSE_URL = "https://sclondon.github.io/FeltMouse/build/index.html?v=9a8c12e";
 // Fish Viewer: pick any of Gulp's sea life (158 kinds) and watch it swim about open water. No score
 // (github.com/Sclondon/FishViewer).
@@ -1414,8 +1414,6 @@ export function createArcadeGames(): MachineData[] {
       name: "Snow Globe",
       featured: 1,
       earlyAccess: true,
-      // Off the shelf until it's bought at the station's ticket counter (station/things/Carts.tsx)
-      secret: true,
       cartridge: {
         color: "#8fc9e8",
         tagline: "Build a snow globe, then shake it.",
@@ -1605,13 +1603,12 @@ export function createArcadeGames(): MachineData[] {
         />
       ),
     },
-    // --- Secret: a small toy of a game, only on the shelf once you've typed MOUSE into WaysideOS. No scores.
+    // A small toy of a game. No scores.
     {
       name: "Felt Mouse",
       added: "2026-11-22T14:00:00-07:00",
       availableOnMobile: true,
       videoUrl: "/game-recordings/FeltMouse.mp4",
-      secret: true,
       featured: 3,
       hasLeaderboard: false,
       cartridge: {
@@ -1651,13 +1648,11 @@ export function createArcadeGames(): MachineData[] {
         />
       ),
     },
-    // --- Secret: in testing, only on the shelf once you've typed PENGUIN into WaysideOS.
-    // Solo against computer penguins, or online rooms for up to eight. No scores.
+    // Early access: solo against computer penguins, or online rooms for up to eight. No scores.
     {
       name: "Penguin Slide",
       added: "2026-10-13T00:30:00-06:00",
       videoUrl: "/game-recordings/PenguinSlide.mp4",
-      secret: true,
       featured: 2,
       earlyAccess: true,
       cartridge: {
