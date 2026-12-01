@@ -2945,6 +2945,24 @@ export default function StationScene({ at, heading, onSelect, onTurn, boards, pa
     const lamps: Lamp[] = [];
     const autumnLamps = isAutumnSeason(); // AUTUMN
     const AUTUMN_LAMP = new Color("#ff9a4a");
+    // CHRISTMAS: every lamp goes slowly between red and green, its neighbours the other way
+    // about (a tapped one swaps over). [its light, its glass, how much stronger the light is:
+    // a deep colour is far dimmer than the warm white it stands in for]
+    const christmasLamps = isChristmasSeason();
+    const CHRISTMAS_LAMPS = [
+      { light: new Color("#ff1c0e"), glass: new Color("#f0140c"), strength: 1.7 },
+      { light: new Color("#1ee03c"), glass: new Color("#12c42e"), strength: 1.25 },
+    ];
+    const LAMP_HOLD = 5; // s in each colour
+    const LAMP_CHANGE = 2; // s going from one to the other
+    // How far from red (0) to green (1) a lamp is
+    const lampGreen = (t: number, flipped: boolean) => {
+      const each = LAMP_HOLD + LAMP_CHANGE;
+      const at = (t + (flipped ? each : 0)) % (each * 2);
+      const k = Math.max(0, Math.min(1, ((at % each) - LAMP_HOLD) / LAMP_CHANGE));
+      const eased = k * k * (3 - 2 * k);
+      return at < each ? eased : 1 - eased;
+    };
     const mothWing = new MeshBasicMaterial({ color: "#d9cfb4", side: DoubleSide, transparent: true, opacity: 0.85 });
     const ceilingLamp = (x: number, z: number, light: PointLight) => {
       const glass = lampGlass.clone();
@@ -4821,7 +4839,7 @@ export default function StationScene({ at, heading, onSelect, onTurn, boards, pa
           lamp.tappedAt = performance.now() / 1000;
           lamp.seed = Math.random() * 100;
           lamp.tint = (lamp.tint + 1) % LAMP_TINTS.length;
-          lamp.light.color.copy(LAMP_TINTS[lamp.tint] ?? lamp.warm);
+          if (!christmasLamps) lamp.light.color.copy(LAMP_TINTS[lamp.tint] ?? lamp.warm); // (CHRISTMAS: the other way about, see below)
           down = null;
           return;
         }
@@ -5178,6 +5196,15 @@ export default function StationScene({ at, heading, onSelect, onTurn, boards, pa
         const base = lamp.light === overhead ? overhead.intensity : lamp.base;
         lamp.light.intensity = base * f;
         lamp.glass.color.copy(LAMP_GLASS[lamp.tint]).multiplyScalar(0.25 + 0.75 * f);
+        // CHRISTMAS: red and green in turn (with less motion asked for, each keeps to its first)
+        if (christmasLamps) {
+          const green = lampGreen(reduced ? 0 : t, (index + lamp.tint) % 2 === 1);
+          const [red, other] = CHRISTMAS_LAMPS;
+          lamp.light.color.lerpColors(red.light, other.light, green);
+          lamp.light.intensity *= red.strength + (other.strength - red.strength) * green;
+          lamp.glass.color.lerpColors(red.glass, other.glass, green).multiplyScalar(0.25 + 0.75 * f);
+          if (lamp.light === overhead) (pool.material as MeshBasicMaterial).color.copy(lamp.light.color);
+        }
       });
       const current = latest.current.at;
       objects.forEach((o) => {
