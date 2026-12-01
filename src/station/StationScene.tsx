@@ -74,7 +74,8 @@ import { CAPSULE_MS, CAPSULE_TICKETS, capsuleMachine } from "./capsuleSignal.ts"
 import { buildWeather, weatherNow } from "./weather.ts";
 import { buildHalloween, isHalloweenSeason } from "./halloween.ts"; // HALLOWEEN
 import { buildAutumn, isAutumnSeason } from "./autumn.ts"; // AUTUMN
-import { buildChristmas, christmasRugTexture, isChristmasSeason, snowyGround } from "./christmas.ts"; // CHRISTMAS
+import { buildChristmas, christmasRugTexture, isChristmasSeason, snowyGround, winterSign } from "./christmas.ts"; // CHRISTMAS
+import { buildStationClock } from "./stationClock.ts";
 import { featuredEvent } from "../seasonEvents.ts";
 import { drawRuneTablet, RUNE_FONT_FAMILY } from "./runes.ts";
 import { loadAvatarManifest } from "../components/avatar/manifest.ts";
@@ -712,7 +713,8 @@ function buildBulletin() {
   nameplate.position.set(0, 1.66, 0);
   nameplate.add(box(1.84, 0.35, 0.04, standard("#11161e"), 0, 0, 0));
   // Unlit, so the lamps' warm light doesn't turn the navy enamel brown
-  nameplate.add(plane(1.76, 0.3, new MeshBasicMaterial({ map: stationSign("WAYSIDE STATION"), color: "#c9c9c9" }), 0, 0, 0.025));
+  nameplate.add(plane(1.76, 0.3, new MeshBasicMaterial({ map: isChristmasSeason() ? winterSign("station", "WAYSIDE STATION") : stationSign("WAYSIDE STATION"), color: "#c9c9c9" }), 0, 0, 0.025)); // CHRISTMAS: wintery
+  group.userData.nameplate = nameplate;
   group.add(rattles(nameplate, "sign"));
   addLamp(group, 0, 1.9, 1.9); // far enough out to light the whole board evenly
   group.add(hitBox(2.4, 3.6, 0.6, 0.3));
@@ -1021,7 +1023,8 @@ function buildEvents() {
   group.add(plane(1.5, 1.9, new MeshBasicMaterial({ map: glowTexture(), color: "#ffb15a", transparent: true, opacity: 0.14, blending: AdditiveBlending, depthWrite: false }), 0, POSTER_Y, posterZ - 0.005));
   const scareathonSign = new Group();
   scareathonSign.position.set(0, SIGN_Y, posterZ + 0.02);
-  scareathonSign.add(plane(1.1, 0.21, standard("#ffffff", 0.8, signTexture(event.name.toUpperCase(), "#ffd9a0", "#120d08", "700 72px Georgia, serif"))));
+  scareathonSign.add(plane(1.1, 0.21, standard("#ffffff", 0.8, isChristmasSeason() ? winterSign("event", event.name.toUpperCase()) : signTexture(event.name.toUpperCase(), "#ffd9a0", "#120d08", "700 72px Georgia, serif")))); // CHRISTMAS: wintery
+  group.userData.nameplate = scareathonSign;
   group.add(rattles(scareathonSign, "sign"));
   addLamp(group, 0, 2.4, 1.0);
   group.add(hitBox(1.55, 1.7, 0.5, 0.85));
@@ -1301,7 +1304,8 @@ function buildArcade(preview: { name: string; video: string; color: string } | n
   const sign = new Group();
   sign.position.set(-0.1, SIGN_Y, signZ);
   sign.add(box(1.08, 0.4, 0.02, standard("#3a1a10", 0.7), 0, 0, -0.02));
-  sign.add(plane(0.84, 0.21, standard("#ffffff", 0.8, signTexture("ARCADE", "#ffd9a0", "#120d08", "700 84px Georgia, serif"))));
+  sign.add(plane(0.84, 0.21, standard("#ffffff", 0.8, isChristmasSeason() ? winterSign("arcade", "ARCADE") : signTexture("ARCADE", "#ffd9a0", "#120d08", "700 84px Georgia, serif")))); // CHRISTMAS: wintery
+  group.userData.nameplate = sign;
   group.userData.bulbs = ringOfBulbs(sign, 0.98, 0.32, 0.07, 0, 0, 0.01);
   group.add(rattles(sign, "sign"));
   // Their light on the wall round the board
@@ -1665,6 +1669,7 @@ function plateTexture(text: string, fg: string, bg: string) {
 // you look taped inside (HTML, see SURFACES); it's where your clothes are kept.
 const LOCKER_W = 0.5;
 const LOCKER_H = 0.95;
+const CLOCK_ARM_Y = 3.68; // the clock's bracket, high up, just under the canopy
 // A railway clock face: cream, Roman-free bold numerals, minute ticks, black hands
 function drawClock(ctx: CanvasRenderingContext2D, w: number, h: number, now: Date) {
   const c = Math.min(w, h) / 2;
@@ -1843,8 +1848,8 @@ function buildLockers() {
       }
     })
   );
-  // An old station clock, keeping real time, hung out from the wall above on a scrolled
-  // iron bracket, with a face on each side
+  // The station clock, keeping real time, hung out from the wall above on a scrolled iron
+  // bracket, with a dial on each of its four sides
   const clockFace = paint(256, 256, (ctx, w, h) => drawClock(ctx, w, h, new Date()));
   // In the corner, towards the end of the platform
   const hanger = new Group();
@@ -1854,36 +1859,10 @@ function buildLockers() {
   transom.position.set(0, TRANSOM_Y, WALL_Z + 0.02 - group.position.z);
   group.add(transom);
   group.add(hanger);
-  const iron = standard("#1c1a17", 0.5);
-  const wallZ = -0.25; // the wall, in the lockers' own space
-  const armY = 3.62; // high up, just under the canopy
-  const out = 0.55; // how far the clock hangs out from the wall
-  hanger.add(box(0.16, 0.36, 0.03, iron, 0, armY - 0.1, wallZ + 0.015)); // the plate on the wall
-  hanger.add(box(0.035, 0.035, out + 0.05, iron, 0, armY, wallZ + (out + 0.05) / 2)); // the arm
-  const brace = box(0.03, 0.03, 0.5, iron, 0, armY - 0.18, wallZ + 0.2); // the diagonal brace
-  brace.rotation.x = 0.75;
-  hanger.add(brace);
-  // Scrolls, curling under the arm
-  [[0.14, 0.07], [0.33, 0.055]].forEach(([z, r]) => {
-    const curl = new Mesh(new TorusGeometry(r, 0.012, 6, 16, Math.PI * 1.5), iron);
-    curl.rotation.y = Math.PI / 2;
-    curl.position.set(0, armY - r - 0.01, wallZ + z);
-    hanger.add(curl);
-  });
-  hanger.add(box(0.02, 0.1, 0.02, iron, 0, armY - 0.07, wallZ + out)); // the rod it hangs from
-  const clock = new Group();
-  clock.position.set(0, armY - 0.47, wallZ + out);
-  clock.rotation.y = Math.PI / 2; // face across the platform, not out from the wall
-  const rim = new Mesh(new CylinderGeometry(0.34, 0.34, 0.09, 32), standard("#2a1d14", 0.6));
-  rim.rotation.x = Math.PI / 2;
-  clock.add(rim);
-  [0.047, -0.047].forEach((z) => {
-    const face = new Mesh(new CircleGeometry(0.3, 32), new MeshBasicMaterial({ map: clockFace, color: "#d8d0bc" }));
-    face.position.z = z;
-    if (z < 0) face.rotation.y = Math.PI;
-    clock.add(face);
-  });
-  clock.add(new Mesh(new SphereGeometry(0.03, 8, 6), iron).translateY(0.36));
+  // (its case, its bracket and its four dials: stationClock.ts)
+  const clock = buildStationClock(clockFace);
+  clock.name = "StationClock";
+  clock.position.set(0, CLOCK_ARM_Y, -0.25);
   hanger.add(clock);
   group.userData.clockFace = clockFace;
   // (the lockers' carcasses and louvres drawn together; your door and the rest are apart)
@@ -2945,6 +2924,24 @@ export default function StationScene({ at, heading, onSelect, onTurn, boards, pa
     const lamps: Lamp[] = [];
     const autumnLamps = isAutumnSeason(); // AUTUMN
     const AUTUMN_LAMP = new Color("#ff9a4a");
+    // CHRISTMAS: every lamp goes slowly between red and green, its neighbours the other way
+    // about (a tapped one swaps over). [its light, its glass, how much stronger the light is:
+    // a deep colour is far dimmer than the warm white it stands in for]
+    const christmasLamps = isChristmasSeason();
+    const CHRISTMAS_LAMPS = [
+      { light: new Color("#ff0703"), glass: new Color("#f0140c"), strength: 2.3 },
+      { light: new Color("#04f02a"), glass: new Color("#12c42e"), strength: 1.7 },
+    ];
+    const LAMP_HOLD = 5; // s in each colour
+    const LAMP_CHANGE = 2; // s going from one to the other
+    // How far from red (0) to green (1) a lamp is
+    const lampGreen = (t: number, flipped: boolean) => {
+      const each = LAMP_HOLD + LAMP_CHANGE;
+      const at = (t + (flipped ? each : 0)) % (each * 2);
+      const k = Math.max(0, Math.min(1, ((at % each) - LAMP_HOLD) / LAMP_CHANGE));
+      const eased = k * k * (3 - 2 * k);
+      return at < each ? eased : 1 - eased;
+    };
     const mothWing = new MeshBasicMaterial({ color: "#d9cfb4", side: DoubleSide, transparent: true, opacity: 0.85 });
     const ceilingLamp = (x: number, z: number, light: PointLight) => {
       const glass = lampGlass.clone();
@@ -4474,7 +4471,18 @@ export default function StationScene({ at, heading, onSelect, onTurn, boards, pa
     const halloween = isHalloweenSeason() ? buildHalloween(stationShape) : null;
     if (halloween) scene.add(halloween); // HALLOWEEN
     // AUTUMN: leaves and squashes in November (autumn.ts); CHRISTMAS: garland, wreaths and a tree in December (christmas.ts)
-    const seasonal = isAutumnSeason() ? buildAutumn(stationShape) : isChristmasSeason() ? buildChristmas(stationShape, warmCabinet) : null;
+    const seasonal = isAutumnSeason() ? buildAutumn(stationShape) : isChristmasSeason()
+      ? buildChristmas(
+          stationShape,
+          {
+            signs: { SnowStation: bulletin.userData.nameplate, SnowArcade: arcade.userData.nameplate, SnowEvent: events.userData.nameplate },
+            clockAt: [lockers.position.x - 1.3, CLOCK_ARM_Y, WALL_Z],
+            lampPostAt: streetLamp.position.toArray(),
+            ground: fields.material,
+          },
+          warmCabinet
+        )
+      : null;
     if (seasonal) scene.add(seasonal);
     halloweenRef.current = halloween;
     // Across the tracks, in some of the quiet between trains: somebody stood by the fence,
@@ -4821,7 +4829,7 @@ export default function StationScene({ at, heading, onSelect, onTurn, boards, pa
           lamp.tappedAt = performance.now() / 1000;
           lamp.seed = Math.random() * 100;
           lamp.tint = (lamp.tint + 1) % LAMP_TINTS.length;
-          lamp.light.color.copy(LAMP_TINTS[lamp.tint] ?? lamp.warm);
+          if (!christmasLamps) lamp.light.color.copy(LAMP_TINTS[lamp.tint] ?? lamp.warm); // (CHRISTMAS: the other way about, see below)
           down = null;
           return;
         }
@@ -5178,6 +5186,15 @@ export default function StationScene({ at, heading, onSelect, onTurn, boards, pa
         const base = lamp.light === overhead ? overhead.intensity : lamp.base;
         lamp.light.intensity = base * f;
         lamp.glass.color.copy(LAMP_GLASS[lamp.tint]).multiplyScalar(0.25 + 0.75 * f);
+        // CHRISTMAS: red and green in turn (with less motion asked for, each keeps to its first)
+        if (christmasLamps) {
+          const green = lampGreen(reduced ? 0 : t, (index + lamp.tint) % 2 === 1);
+          const [red, other] = CHRISTMAS_LAMPS;
+          lamp.light.color.lerpColors(red.light, other.light, green);
+          lamp.light.intensity *= red.strength + (other.strength - red.strength) * green;
+          lamp.glass.color.lerpColors(red.glass, other.glass, green).multiplyScalar(0.25 + 0.75 * f);
+          if (lamp.light === overhead) (pool.material as MeshBasicMaterial).color.copy(lamp.light.color);
+        }
       });
       const current = latest.current.at;
       objects.forEach((o) => {
