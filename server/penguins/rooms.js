@@ -23,7 +23,7 @@ import { randomBytes, randomInt } from 'node:crypto';
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const CODE_LENGTH = 4;
-export const MAX_PLAYERS = 8;
+export const MAX_PLAYERS = 12;
 export const BROADCAST = 255;
 const MAX_ROOMS = 300;
 const NAME_MAX = 12;
@@ -35,7 +35,7 @@ export const AWAY_MS = { lobby: 20_000, race: 45_000 };
 export const HOST_GRACE_MS = 3_000;
 // Per second, per socket: a penguin's state 15 times a second (the host sends the
 // computer penguins too), and now and then a snowball.
-const LIMITS = { packets: 240, bytes: 120_000 };
+const LIMITS = { packets: 360, bytes: 180_000 };
 const OPEN = 1;
 
 export class RoomError extends Error {
