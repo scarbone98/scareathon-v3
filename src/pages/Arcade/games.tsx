@@ -140,9 +140,9 @@ const LIQUID_METAL_URL = "https://sclondon.github.io/LiquidMetal/build/index.htm
 const CLOSE_ENCOUNTERS_URL = "https://sclondon.github.io/CloseEncounters/build/index.html?v=c7b485b";
 // The 3D 8 Bit Evil (github.com/Sclondon/OctoberValley), in testing. Its co-op rooms are
 // the server's /october-valley/ws.
-// Downhill penguin racing (github.com/Sclondon/PenguinSlide), in testing. Its race rooms are
-// the server's /penguins/ws.
-const PENGUIN_SLIDE_URL = "https://sclondon.github.io/PenguinSlide/build/index.html?v=a92bc14";
+// Fish & Slips (Penguin Slide until 2026-12-01; the repo and link keep that name): penguin
+// racing, solo or online. Its race rooms are the server's /penguins/ws.
+const PENGUIN_SLIDE_URL = "https://sclondon.github.io/PenguinSlide/build/index.html?v=4724354";
 const OCTOBER_VALLEY_URL = "https://sclondon.github.io/OctoberValley/build/index.html?v=dc264d1";
 // Roguelike Space Invaders on a diorama table (github.com/Sclondon/DenverVsTheUniverse), in testing.
 const DENVER_VS_URL = "https://sclondon.github.io/DenverVsTheUniverse/build/index.html?v=075aa17";
@@ -1707,22 +1707,22 @@ export function createArcadeGames(): MachineData[] {
     },
     // Early access: solo against computer penguins, or online rooms for up to eight. No scores.
     {
-      name: "Penguin Slide",
+      name: "Fish & Slips",
       added: "2026-10-13T00:30:00-06:00",
-      videoUrl: "/game-recordings/PenguinSlide.mp4",
+      videoUrl: "/game-recordings/FishAndSlips.mp4",
       featured: 2,
       earlyAccess: true,
       cartridge: {
         color: "#7fd0f0",
-        tagline: "Belly down, downhill. First penguin to the bottom.",
+        tagline: "Belly down, race the mountain. Solo or online.",
         font: { family: "Fredoka" },
         about: { released: "2026", players: "1-8 players, online", genre: "Racing", developer: "sclondon" },
-        backNote: "Fish buy a boost or a snowball.",
+        backNote: "Grand Prix or single races, solo or online.",
       },
       hasLeaderboard: false,
       game: (
         <GameRenderer
-          title="Penguin Slide"
+          title="Fish & Slips"
           url={PENGUIN_SLIDE_URL}
           desktopAspectRatio={16 / 9}
           reservedVerticalSpace={GAME_TOOLBAR_HEIGHT}
