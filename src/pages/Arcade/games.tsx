@@ -167,6 +167,9 @@ const MOUSE_IN_THE_HOUSE_URL = "https://sclondon.github.io/FeltMouse/build/index
 // Fish Viewer: pick any of Gulp's sea life (158 kinds) and watch it swim about open water. No score
 // (github.com/Sclondon/FishViewer).
 const FISH_VIEWER_URL = "https://sclondon.github.io/FishViewer/build/index.html?v=70dd02a";
+// Waddle Waltz (repo IcePond): a penguin ice skating on a frozen pond on a little snowy planet (strides, carves, jumps, spins).
+// No score (github.com/Sclondon/IcePond).
+const WADDLE_WALTZ_URL = "https://sclondon.github.io/IcePond/build/index.html?v=811dda6";
 // Cryptlins isn't a cartridge: it's the cellar under the station's trap door (src/station/PetFrame.tsx),
 // which talks to it; the build rests until that page shows it, so it can't be a plain cart.
 // Nor is Pocket Aquarium: it's the tank on top of the station's lockers, in the same frame.
@@ -1701,6 +1704,29 @@ export function createArcadeGames(): MachineData[] {
         <GameRenderer
           title="Fish Viewer"
           url={FISH_VIEWER_URL}
+          reservedVerticalSpace={GAME_TOOLBAR_HEIGHT}
+        />
+      ),
+    },
+    // --- A penguin skating on a little planet. No scores.
+    {
+      name: "Waddle Waltz",
+      added: "2026-12-19T16:00:00-07:00",
+      availableOnMobile: true,
+      videoUrl: "/game-recordings/WaddleWaltz.mp4",
+      featured: 4,
+      hasLeaderboard: false,
+      cartridge: {
+        color: "#8fc7e8",
+        tagline: "Skate the pond. Jump, spin, glide.",
+        font: { family: "Fredoka" },
+        about: { released: "2026", players: "1 player", genre: "Skating", developer: "sclondon" },
+        backNote: "Leap forward for an axel, backward for a toe loop. Hold the spiral to spin.",
+      },
+      game: (
+        <GameRenderer
+          title="Waddle Waltz"
+          url={WADDLE_WALTZ_URL}
           reservedVerticalSpace={GAME_TOOLBAR_HEIGHT}
         />
       ),
