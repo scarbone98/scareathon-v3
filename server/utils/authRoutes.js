@@ -55,6 +55,8 @@ export function isPublicRoute(method, url) {
         (method === 'GET' && url.startsWith('/gulp/ws')) ||
         // And Penguin Slide's race rooms.
         (method === 'GET' && url.startsWith('/penguins/ws')) ||
+        // And Waddle Waltz's shared pond.
+        (method === 'GET' && url.startsWith('/waddle-waltz/ws')) ||
         (method === 'GET' && PICTO_BOX_IMAGE.test(url)) ||
         method === 'OPTIONS'
     );
