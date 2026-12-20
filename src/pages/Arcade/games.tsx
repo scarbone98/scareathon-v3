@@ -172,7 +172,7 @@ const FISH_VIEWER_URL = "https://sclondon.github.io/FishViewer/build/index.html?
 const WADDLE_WALTZ_URL = "https://sclondon.github.io/IcePond/build/index.html?v=c9d77e9";
 // Sirocco (placeholder name): fly a ship between planets, trade, upgrade, deal with pirates. In testing, no scores
 // (github.com/Sclondon/Sirocco).
-const SIROCCO_URL = "https://sclondon.github.io/Sirocco/build/index.html?v=b19f496";
+const SIROCCO_URL = "https://sclondon.github.io/Sirocco/build/index.html?v=68d025d";
 // Cryptlins isn't a cartridge: it's the cellar under the station's trap door (src/station/PetFrame.tsx),
 // which talks to it; the build rests until that page shows it, so it can't be a plain cart.
 // Nor is Pocket Aquarium: it's the tank on top of the station's lockers, in the same frame.
