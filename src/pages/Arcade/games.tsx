@@ -169,7 +169,7 @@ const MOUSE_IN_THE_HOUSE_URL = "https://sclondon.github.io/FeltMouse/build/index
 const FISH_VIEWER_URL = "https://sclondon.github.io/FishViewer/build/index.html?v=70dd02a";
 // Waddle Waltz (repo IcePond): a penguin ice skating on a frozen pond on a little snowy planet (strides, carves, jumps, spins).
 // No score (github.com/Sclondon/IcePond).
-const WADDLE_WALTZ_URL = "https://sclondon.github.io/IcePond/build/index.html?v=cf69df1";
+const WADDLE_WALTZ_URL = "https://sclondon.github.io/IcePond/build/index.html?v=bef25e1";
 // Sirocco (placeholder name): fly a ship between planets, trade, upgrade, deal with pirates. In testing, no scores
 // (github.com/Sclondon/Sirocco).
 const SIROCCO_URL = "https://sclondon.github.io/Sirocco/build/index.html?v=2470445";
