@@ -169,7 +169,7 @@ const MOUSE_IN_THE_HOUSE_URL = "https://sclondon.github.io/FeltMouse/build/index
 const FISH_VIEWER_URL = "https://sclondon.github.io/FishViewer/build/index.html?v=70dd02a";
 // Waddle Waltz (repo IcePond): a penguin ice skating on a frozen pond on a little snowy planet (strides, carves, jumps, spins).
 // No score (github.com/Sclondon/IcePond).
-const WADDLE_WALTZ_URL = "https://sclondon.github.io/IcePond/build/index.html?v=4ad39e0";
+const WADDLE_WALTZ_URL = "https://sclondon.github.io/IcePond/build/index.html?v=428f576";
 // Sirocco (placeholder name): fly a ship between planets, trade, upgrade, deal with pirates. In testing, no scores
 // (github.com/Sclondon/Sirocco).
 const SIROCCO_URL = "https://sclondon.github.io/Sirocco/build/index.html?v=2470445";
@@ -1711,26 +1711,29 @@ export function createArcadeGames(): MachineData[] {
         />
       ),
     },
-    // --- A penguin skating on a little planet. No scores.
+    // --- Penguins skating on little planets. Scores: the best single combo.
     {
       name: "Waddle Waltz",
       added: "2026-12-19T16:00:00-07:00",
       availableOnMobile: true,
       videoUrl: "/game-recordings/WaddleWaltz.mp4",
       featured: 4,
-      hasLeaderboard: false,
+      hasLeaderboard: true,
       cartridge: {
         color: "#8fc7e8",
         tagline: "Skate the pond. Jump, spin, glide.",
         font: { family: "Fredoka" },
         about: { released: "2026", players: "1 player", genre: "Skating", developer: "sclondon" },
-        backNote: "Leap forward for an axel, backward for a toe loop. Hold the spiral to spin.",
+        backNote: "Jump again as you land: double, then triple. Chain tricks for a combo.",
       },
       game: (
         <GameRenderer
           title="Waddle Waltz"
           url={WADDLE_WALTZ_URL}
           reservedVerticalSpace={GAME_TOOLBAR_HEIGHT}
+          onLoad={(iframe) =>
+            listenForPlayerDiedScores(iframe, "Waddle Waltz", WADDLE_WALTZ_URL)
+          }
         />
       ),
     },
