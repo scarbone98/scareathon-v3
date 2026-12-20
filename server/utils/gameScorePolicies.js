@@ -47,6 +47,12 @@ export const GAME_SCORE_POLICIES = new Map([
         score: { min: 0, max: 10000000, integer: true },
         tickets: { from: 2000, full: 50000 },
     }],
+    // The best single combo: trick points times the number of different tricks in it (the game caps
+    // a combo at 2,000,000; a few chained axels bank a couple of thousand).
+    ['Waddle Waltz', {
+        score: { min: 0, max: 2000000, integer: true },
+        tickets: { from: 300, full: 8000 },
+    }],
     // Score is the number of microgames won in one run.
     ['WirtWare', {
         score: { min: 0, max: 10000, integer: true },

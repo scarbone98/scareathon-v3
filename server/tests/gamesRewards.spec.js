@@ -113,6 +113,14 @@ describe('validateScoreSubmission', () => {
         })).toEqual({ ok: true });
     });
 
+    test('accepts Waddle Waltz combos up to its cap', () => {
+        expect(validateScoreSubmission({ game: 'Waddle Waltz', metricName: 'score', metricValue: 870 })).toEqual({ ok: true });
+        expect(validateScoreSubmission({ game: 'Waddle Waltz', metricName: 'score', metricValue: 2000000 })).toEqual({ ok: true });
+        expect(validateScoreSubmission({ game: 'Waddle Waltz', metricName: 'score', metricValue: 2000001 }).ok).toBe(false);
+        expect(validateScoreSubmission({ game: 'Waddle Waltz', metricName: 'score', metricValue: 12.5 }).ok).toBe(false);
+        expect(validateScoreSubmission({ game: 'Waddle Waltz', metricName: 'score', metricValue: -1 }).ok).toBe(false);
+    });
+
     test('accepts Mystery Crypt scores', () => {
         expect(validateScoreSubmission({
             game: 'Mystery Crypt',
