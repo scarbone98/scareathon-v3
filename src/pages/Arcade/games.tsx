@@ -175,7 +175,7 @@ const WADDLE_WALTZ_URL = "https://sclondon.github.io/IcePond/build/index.html?v=
 const SIROCCO_URL = "https://sclondon.github.io/Sirocco/build/index.html?v=68d025d";
 // Wormrider (placeholder name): ride a giant sand worm over endless dunes: steer, boost, dive, breach. In testing,
 // no scores (github.com/Sclondon/Wormrider).
-const WORMRIDER_URL = "https://sclondon.github.io/Wormrider/build/index.html?v=85b1486";
+const WORMRIDER_URL = "https://sclondon.github.io/Wormrider/build/index.html?v=cb87ef5";
 // Cryptlins isn't a cartridge: it's the cellar under the station's trap door (src/station/PetFrame.tsx),
 // which talks to it; the build rests until that page shows it, so it can't be a plain cart.
 // Nor is Pocket Aquarium: it's the tank on top of the station's lockers, in the same frame.
