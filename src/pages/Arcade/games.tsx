@@ -173,9 +173,10 @@ const WADDLE_WALTZ_URL = "https://sclondon.github.io/IcePond/build/index.html?v=
 // Sirocco (placeholder name): fly a ship between planets, trade, upgrade, deal with pirates. In testing, no scores
 // (github.com/Sclondon/Sirocco).
 const SIROCCO_URL = "https://sclondon.github.io/Sirocco/build/index.html?v=38c4724";
-// Wormrider (placeholder name): ride a giant sand worm over endless dunes: steer, boost, dive, breach. In testing,
-// no scores (github.com/Sclondon/Wormrider).
-const WORMRIDER_URL = "https://sclondon.github.io/Wormrider/build/index.html?v=97ea09d";
+// Wormrider (placeholder name): you are a giant sand worm in a desert arena 4 km across: steer, boost, dive,
+// breach, eat and grow; online with up to 10 players (/wormrider/ws), AI worms fill the room. No scores
+// (github.com/Sclondon/Wormrider).
+const WORMRIDER_URL = "https://sclondon.github.io/Wormrider/build/index.html?v=8fe2548";
 // Cryptlins isn't a cartridge: it's the cellar under the station's trap door (src/station/PetFrame.tsx),
 // which talks to it; the build rests until that page shows it, so it can't be a plain cart.
 // Nor is Pocket Aquarium: it's the tank on top of the station's lockers, in the same frame.
@@ -1765,21 +1766,20 @@ export function createArcadeGames(): MachineData[] {
         />
       ),
     },
-    // --- Secret: in testing, only on the shelf once you've typed WORM into WaysideOS. No scores.
+    // --- A sand worm in an online desert. No scores.
     {
       name: "Wormrider",
-      added: "2026-12-20T15:00:00-07:00",
+      added: "2026-12-20T18:56:00-07:00",
       availableOnMobile: true,
       videoUrl: "/game-recordings/Wormrider.mp4",
-      secret: true,
-      earlyAccess: true,
+      featured: 5,
       hasLeaderboard: false,
       cartridge: {
         color: "#c98a4b",
-        tagline: "Ride a sand worm.",
+        tagline: "Be the sand worm. Eat and grow.",
         font: { family: "Fredoka" },
-        about: { released: "2026", players: "1 player", genre: "Riding", developer: "sclondon" },
-        backNote: "test area",
+        about: { released: "2026", players: "Online, up to 10", genre: "Eat and grow", developer: "sclondon" },
+        backNote: "Swipe to steer. Flick up to breach, down to dive.",
       },
       game: (
         <GameRenderer
