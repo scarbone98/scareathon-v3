@@ -176,7 +176,7 @@ const SIROCCO_URL = "https://sclondon.github.io/Sirocco/build/index.html?v=e70ac
 // Wormrider (placeholder name): you are a giant sand worm in a desert arena 4 km across: steer, boost, dive,
 // breach, eat and grow; online with up to 10 players (/wormrider/ws), AI worms fill the room. No scores
 // (github.com/Sclondon/Wormrider).
-const WORMRIDER_URL = "https://sclondon.github.io/Wormrider/build/index.html?v=acca1d7";
+const WORMRIDER_URL = "https://sclondon.github.io/Wormrider/build/index.html?v=18acb6d";
 // Cryptlins isn't a cartridge: it's the cellar under the station's trap door (src/station/PetFrame.tsx),
 // which talks to it; the build rests until that page shows it, so it can't be a plain cart.
 // Nor is Pocket Aquarium: it's the tank on top of the station's lockers, in the same frame.
