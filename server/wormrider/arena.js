@@ -35,10 +35,9 @@ export const START_SIZE = 3;
 export const MAX_SIZE = 14;
 export const BITE = 1.2; // to swallow a worm, the eater is at least this many times its size
 export const WORM_GAIN = 0.5; // share of the prey's size squared that a swallowed worm adds
-export const GAINS = { // size squared added by a thing (Wormrider's people.gd and prey.gd kinds); others PREY_GAIN
+export const GAINS = { // size squared added by a thing (Wormrider's people.gd and prey.gd kinds); only these kinds can be eaten
     harvester: 1.5, person: 0.12, skimmer: 0.15, delver: 0.3, skiff: 0.6, tripod: 1.0, crawler: 2.0, colossus: 6.0,
 };
-export const PREY_GAIN = 0.12;
 export const BACK_MS = { harvester: 25_000 }; // how long a thing stays eaten; others THING_BACK_MS
 export const THING_BACK_MS = 40_000;
 export const SAFE_MS = 3_000; // a worm just come up can't eat or be eaten
@@ -213,13 +212,13 @@ export function createArenaManager({ log, now = () => Date.now(), random = Math.
             broadcast(room, { t: 'ate', a: eater.id, k: 'worm', v: prey.id, s: eater.size });
             return;
         }
-        const k = typeof m.k === 'string' && /^[a-z_]{1,16}$/.test(m.k) ? m.k : null;
+        const k = typeof m.k === 'string' && Object.hasOwn(GAINS, m.k) ? m.k : null; // a kind not listed is not food
         const v = typeof m.v === 'number' || typeof m.v === 'string' ? String(m.v) : '';
         if (!k || !/^[0-9.]{1,12}$/.test(v) || !allow(seat, 'thing')) return;
         const key = `${k}:${v}`;
         if ((room.things.get(key) ?? 0) > t) return;
         room.things.set(key, t + (BACK_MS[k] ?? THING_BACK_MS));
-        eater.size = grown(eater.size, GAINS[k] ?? PREY_GAIN);
+        eater.size = grown(eater.size, GAINS[k]);
         broadcast(room, { t: 'ate', a: eater.id, k, v, s: eater.size });
     }
 

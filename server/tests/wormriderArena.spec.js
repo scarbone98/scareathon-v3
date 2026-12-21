@@ -121,4 +121,14 @@ describe('Wormrider arena', () => {
         arena.message(a, { t: 'claim', by: 1, k: 'harvester', v: 3 });
         expect(a.of('ate')).toHaveLength(3);
     });
+
+    test('a kind the server does not list is not food: no growth, no news', () => {
+        const a = enter('ANN');
+        clock += SAFE_MS + 1;
+        const before = a.texts.length;
+        arena.message(a, { t: 'claim', by: 1, k: 'beacon', v: 1 });
+        arena.message(a, { t: 'claim', by: 1, k: 'hasOwnProperty', v: 1 });
+        expect(a.texts.length).toBe(before);
+        expect(arena.rooms()[0].ents.get(1).size).toBe(START_SIZE);
+    });
 });
