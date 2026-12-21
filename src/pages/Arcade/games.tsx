@@ -172,7 +172,7 @@ const FISH_VIEWER_URL = "https://sclondon.github.io/FishViewer/build/index.html?
 const WADDLE_WALTZ_URL = "https://sclondon.github.io/IcePond/build/index.html?v=c9d77e9";
 // Sirocco (placeholder name): fly a ship between planets, trade, upgrade, deal with pirates. In testing, no scores
 // (github.com/Sclondon/Sirocco).
-const SIROCCO_URL = "https://sclondon.github.io/Sirocco/build/index.html?v=acb225b";
+const SIROCCO_URL = "https://sclondon.github.io/Sirocco/build/index.html?v=f61e279";
 // Wormrider (placeholder name): ride a giant sand worm over endless dunes: steer, boost, dive, breach. In testing,
 // no scores (github.com/Sclondon/Wormrider).
 const WORMRIDER_URL = "https://sclondon.github.io/Wormrider/build/index.html?v=97ea09d";
