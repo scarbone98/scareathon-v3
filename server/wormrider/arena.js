@@ -36,7 +36,7 @@ export const MAX_SIZE = 14;
 export const BITE = 1.2; // to swallow a worm, the eater is at least this many times its size
 export const WORM_GAIN = 0.5; // share of the prey's size squared that a swallowed worm adds
 export const GAINS = { // size squared added by a thing (Wormrider's people.gd and prey.gd kinds); others PREY_GAIN
-    harvester: 1.5, person: 0.12, skimmer: 0.15, delver: 0.3, skiff: 0.6, tripod: 1.0, crawler: 2.0, colossus: 6.0, beacon: 0.05,
+    harvester: 1.5, person: 0.12, skimmer: 0.15, delver: 0.3, skiff: 0.6, tripod: 1.0, crawler: 2.0, colossus: 6.0,
 };
 export const PREY_GAIN = 0.12;
 export const BACK_MS = { harvester: 25_000 }; // how long a thing stays eaten; others THING_BACK_MS
