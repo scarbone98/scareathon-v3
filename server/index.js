@@ -25,6 +25,7 @@ import liquidMetalRoutes from './routes/liquidMetal.js';
 import gulpRoutes from './routes/gulp.js';
 import penguinsRoutes from './routes/penguins.js';
 import waddleWaltzRoutes from './routes/waddleWaltz.js';
+import wormriderRoutes from './routes/wormrider.js';
 import gamesRoutes from './routes/games.js';
 import dailyPuzzleRoutes from './routes/dailyPuzzles.js';
 import userRoutes from './routes/user.js';
@@ -326,6 +327,7 @@ async function main() {
         fastify.register(gulpRoutes, { prefix: '/gulp' });
         fastify.register(penguinsRoutes, { prefix: '/penguins' });
         fastify.register(waddleWaltzRoutes, { prefix: '/waddle-waltz' });
+        fastify.register(wormriderRoutes, { prefix: '/wormrider' });
         fastify.register(userRoutes, { prefix: '/user' });
         fastify.register(accountPrivacyRoutes, { prefix: '/user' });
         fastify.register(marketplaceRoutes, { prefix: '/marketplace' });

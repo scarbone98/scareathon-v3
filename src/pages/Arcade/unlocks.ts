@@ -12,7 +12,6 @@ export const SECRET_CARTS: Record<string, string> = {
   POTION: "Cauldron",
   FROG: "Frogulizer",
   SIROCCO: "Sirocco",
-  WORM: "Wormrider",
 };
 
 export const UNLOCK_EVENT = "arcade:unlocked";
