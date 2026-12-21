@@ -170,7 +170,7 @@ const FISH_VIEWER_URL = "https://sclondon.github.io/FishViewer/build/index.html?
 // Waddle Waltz (repo IcePond): a penguin ice skating on a frozen pond on a little snowy planet (strides, carves, jumps, spins).
 // No score (github.com/Sclondon/IcePond).
 const WADDLE_WALTZ_URL = "https://sclondon.github.io/IcePond/build/index.html?v=c9d77e9";
-// Sirocco (placeholder name): fly a ship between planets, trade, upgrade, deal with pirates. In testing, no scores
+// Sirocco (placeholder name): fly a ship between planets, trade, upgrade, deal with pirates. Secret (code SIROCCO), no scores
 // (github.com/Sclondon/Sirocco).
 const SIROCCO_URL = "https://sclondon.github.io/Sirocco/build/index.html?v=e70ace2";
 // Wormrider (placeholder name): you are a giant sand worm in a desert arena 4 km across: steer, boost, dive,
@@ -1741,14 +1741,13 @@ export function createArcadeGames(): MachineData[] {
         />
       ),
     },
-    // --- Secret: in testing, only on the shelf once you've typed SIROCCO into WaysideOS. No scores.
+    // --- Secret: only on the shelf once you've typed SIROCCO into WaysideOS. No scores.
     {
       name: "Sirocco",
       added: "2026-12-19T17:00:00-07:00",
       availableOnMobile: true,
       videoUrl: "/game-recordings/Sirocco.mp4",
       secret: true,
-      earlyAccess: true,
       hasLeaderboard: false,
       cartridge: {
         color: "#d9822b",
