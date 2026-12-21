@@ -172,7 +172,7 @@ const FISH_VIEWER_URL = "https://sclondon.github.io/FishViewer/build/index.html?
 const WADDLE_WALTZ_URL = "https://sclondon.github.io/IcePond/build/index.html?v=c9d77e9";
 // Sirocco (placeholder name): fly a ship between planets, trade, upgrade, deal with pirates. Secret (code SIROCCO), no scores
 // (github.com/Sclondon/Sirocco).
-const SIROCCO_URL = "https://sclondon.github.io/Sirocco/build/index.html?v=e70ace2";
+const SIROCCO_URL = "https://sclondon.github.io/Sirocco/build/index.html?v=4968584";
 // Wormrider (placeholder name): you are a giant sand worm in a desert arena 4 km across: steer, boost, dive,
 // breach, eat and grow; online with up to 10 players (/wormrider/ws), AI worms fill the room. No scores
 // (github.com/Sclondon/Wormrider).
