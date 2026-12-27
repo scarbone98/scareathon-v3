@@ -1790,6 +1790,28 @@ export function createArcadeGames(): MachineData[] {
         />
       ),
     },
+    // --- Keeps your cocktails, on your account. A page of its own (/tiki-bar), opened here. No scores.
+    {
+      name: "Tiki Bar",
+      added: "2026-12-26T18:00:00-07:00",
+      availableOnMobile: true,
+      videoUrl: "/game-recordings/TikiBar.mp4",
+      hasLeaderboard: false,
+      cartridge: {
+        color: "#c8452f",
+        tagline: "Keep your favourite cocktails.",
+        font: { family: "Fredoka" },
+        about: { released: "2026", players: "1 player", genre: "Toy", developer: "sclondon" },
+      },
+      game: (
+        <GameRenderer
+          title="Tiki Bar"
+          url="/tiki-bar"
+          desktopAspectRatio={16 / 9}
+          reservedVerticalSpace={GAME_TOOLBAR_HEIGHT}
+        />
+      ),
+    },
     // --- Early access: a pond whose food web you steer. No scores.
     {
       name: "Pond",
