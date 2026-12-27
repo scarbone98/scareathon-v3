@@ -35,6 +35,13 @@ describe('a creature\'s save on its keeper\'s account', () => {
         expect(await writePetSave('a', 'cryptlins', { time: 250, floor: 3 }, db)).toEqual({ status: 'kept' });
     });
 
+    test('the Tiki Bar\'s list is kept apart from the creatures\'', async () => {
+        const db = fakeDb();
+        await writePetSave('a', 'cryptlins', { time: 100, floor: 1 }, db);
+        expect(await writePetSave('a', 'tikibar', { time: 50, drinks: [] }, db)).toEqual({ status: 'kept' });
+        expect(await readPetSave('a', 'tikibar', db)).toEqual({ time: 50, drinks: [] });
+    });
+
     test('nonsense, another game and a save too big are not kept', async () => {
         const db = fakeDb();
         expect(await writePetSave('a', 'cryptlins', null, db)).toEqual({ status: 'bad' });

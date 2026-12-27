@@ -6,7 +6,8 @@ import pool from '../db/mockDB.js';
 // isn't lost with a browser's storage. The save is the game's own business: it's kept whole
 // and never read here, beyond when it was written and how many live in it.
 
-const GAMES = new Set(['cryptlins']);
+// (the Tiki Bar's cocktails are kept here too: src/pages/TikiBar/page.tsx)
+const GAMES = new Set(['cryptlins', 'tikibar']);
 export const MAX_SAVE_BYTES = 256 * 1024;
 
 // Keepers who lost a cryptlin of a particular kind when saves moved onto the account, and are
