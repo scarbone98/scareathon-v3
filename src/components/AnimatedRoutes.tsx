@@ -5,8 +5,8 @@ import LoadingSpinner from "./LoadingSpinner";
 import { stationUrlFor } from "../station/places";
 
 // The site is Wayside Station. Besides the station itself, only the pages it loads are
-// left: the in-site games (played inside the arcade's cabinet) and the password reset
-// that sign-in emails link to. Any other address is an old classic-site link and goes to
+// left: the in-site games (played inside the arcade's cabinet), the Tiki Bar and the password
+// reset that sign-in emails link to. Any other address is an old classic-site link and goes to
 // the matching place in the station (the same map as the redirects in vercel.json).
 // (the station's 3D scene is lazy in the page too, but its download, three.js and all,
 // starts alongside the page's rather than waiting for it)
@@ -30,6 +30,7 @@ const WaysideOnline = lazy(() => import("../pages/WaysideOnline/page"));
 const ScareCapitalist = lazy(() => import("../pages/ScareCapitalist/page"));
 const Scaredle = lazy(() => import("../pages/DailyPuzzles/Scaredle/page"));
 const CrossBones = lazy(() => import("../pages/DailyPuzzles/CrossBones/page"));
+const TikiBar = lazy(() => import("../pages/TikiBar/page"));
 
 const PAGES: [string, React.ComponentType][] = [
   ["/station", Station],
@@ -51,6 +52,7 @@ const PAGES: [string, React.ComponentType][] = [
   ["/scary-capitalist", ScareCapitalist],
   ["/scaredle", Scaredle],
   ["/cross-bones", CrossBones],
+  ["/tiki-bar", TikiBar],
   // Its first address, from the day it was called Scare Capitalist
   ["/scare-capitalist", ScareCapitalist],
 ];
