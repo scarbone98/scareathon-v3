@@ -3,7 +3,7 @@ import PixelArrow from "../../station/style/PixelArrow";
 
 // The Tiki Bar: a small 3D bar (a Godot web build) on a page of its own rather than an arcade
 // cartridge. Point VITE_TIKI_BAR_URL at a local build to try one that isn't live yet.
-const TIKI_BAR_URL = (import.meta.env.VITE_TIKI_BAR_URL as string | undefined) || "https://sclondon.github.io/TikiBar/build/index.html?v=a40c53a";
+const TIKI_BAR_URL = (import.meta.env.VITE_TIKI_BAR_URL as string | undefined) || "https://sclondon.github.io/TikiBar/build/index.html?v=990b176";
 
 export default function TikiBarPage() {
   const navigate = useNavigate();
