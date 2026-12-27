@@ -177,6 +177,9 @@ const SIROCCO_URL = "https://sclondon.github.io/Sirocco/build/index.html?v=b2d01
 // breach, eat and grow; online with up to 10 players (/wormrider/ws), AI worms fill the room. No scores
 // (github.com/Sclondon/Wormrider).
 const WORMRIDER_URL = "https://sclondon.github.io/Wormrider/build/index.html?v=18acb6d";
+// Pond (placeholder name): a small pond in a 3D diorama; add and take away species, change the sun, rain, warmth and
+// runoff, and the food web reacts. No scores (github.com/Sclondon/Pond).
+const POND_URL = "https://sclondon.github.io/Pond/build/index.html?v=d60c0da";
 // Cryptlins isn't a cartridge: it's the cellar under the station's trap door (src/station/PetFrame.tsx),
 // which talks to it; the build rests until that page shows it, so it can't be a plain cart.
 // Nor is Pocket Aquarium: it's the tank on top of the station's lockers, in the same frame.
@@ -1783,6 +1786,29 @@ export function createArcadeGames(): MachineData[] {
         <GameRenderer
           title="Wormrider"
           url={WORMRIDER_URL}
+          reservedVerticalSpace={GAME_TOOLBAR_HEIGHT}
+        />
+      ),
+    },
+    // --- Early access: a pond whose food web you steer. No scores.
+    {
+      name: "Pond",
+      added: "2026-12-26T17:45:00-07:00",
+      availableOnMobile: true,
+      earlyAccess: true,
+      videoUrl: "/game-recordings/Pond.mp4",
+      hasLeaderboard: false,
+      cartridge: {
+        color: "#3f8f6b",
+        tagline: "Add a species, change the weather, and watch the pond react.",
+        font: { family: "Fredoka" },
+        about: { released: "2026", players: "1 player", genre: "Simulation", developer: "sclondon" },
+        backNote: "Algae, plants, snails, larvae, frogs, fish and herons. Drag to turn the pond, pinch to zoom.",
+      },
+      game: (
+        <GameRenderer
+          title="Pond"
+          url={POND_URL}
           reservedVerticalSpace={GAME_TOOLBAR_HEIGHT}
         />
       ),
