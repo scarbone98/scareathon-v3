@@ -182,7 +182,7 @@ const WORMRIDER_URL = "https://sclondon.github.io/Wormrider/build/index.html?v=1
 const POND_URL = "https://sclondon.github.io/Pond/build/index.html?v=d60c0da";
 // Ninja Star (placeholder name): flick to throw stars at paper ninjas through four scenes and a wind-up toad boss.
 // No scores sent to the site (github.com/Sclondon/NinjaStar).
-const NINJA_STAR_URL = "https://sclondon.github.io/NinjaStar/build/index.html?v=e880487";
+const NINJA_STAR_URL = "https://sclondon.github.io/NinjaStar/build/index.html?v=450301e";
 // Cryptlins isn't a cartridge: it's the cellar under the station's trap door (src/station/PetFrame.tsx),
 // which talks to it; the build rests until that page shows it, so it can't be a plain cart.
 // Nor is Pocket Aquarium: it's the tank on top of the station's lockers, in the same frame.
