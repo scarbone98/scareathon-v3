@@ -7,7 +7,7 @@ import { useSession } from "../PictoBox/api";
 // The Tiki Bar: a small 3D bar (a Godot web build, github.com/Sclondon/TikiBar) that keeps your cocktails.
 // The arcade's cartridge opens this same page in its cabinet, so both show the same list. Point
 // VITE_TIKI_BAR_URL at a local build to try one that isn't live yet.
-const TIKI_BAR_URL = (import.meta.env.VITE_TIKI_BAR_URL as string | undefined) || "https://sclondon.github.io/TikiBar/build/index.html?v=43459c2";
+const TIKI_BAR_URL = (import.meta.env.VITE_TIKI_BAR_URL as string | undefined) || "https://sclondon.github.io/TikiBar/build/index.html?v=54b9a1d";
 const TIKI_BAR_ORIGIN = new URL(TIKI_BAR_URL).origin;
 
 // In the arcade's cabinet, whose own bar has the way out
