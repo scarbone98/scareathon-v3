@@ -180,6 +180,9 @@ const WORMRIDER_URL = "https://sclondon.github.io/Wormrider/build/index.html?v=1
 // Pond (placeholder name): a small pond in a 3D diorama; add and take away species, change the sun, rain, warmth and
 // runoff, and the food web reacts. No scores (github.com/Sclondon/Pond).
 const POND_URL = "https://sclondon.github.io/Pond/build/index.html?v=d60c0da";
+// Ninja Star (placeholder name): flick to throw stars at paper ninjas through four scenes and a wind-up toad boss.
+// No scores sent to the site (github.com/Sclondon/NinjaStar).
+const NINJA_STAR_URL = "https://sclondon.github.io/NinjaStar/build/index.html?v=e880487";
 // Cryptlins isn't a cartridge: it's the cellar under the station's trap door (src/station/PetFrame.tsx),
 // which talks to it; the build rests until that page shows it, so it can't be a plain cart.
 // Nor is Pocket Aquarium: it's the tank on top of the station's lockers, in the same frame.
@@ -1831,6 +1834,29 @@ export function createArcadeGames(): MachineData[] {
         <GameRenderer
           title="Pond"
           url={POND_URL}
+          reservedVerticalSpace={GAME_TOOLBAR_HEIGHT}
+        />
+      ),
+    },
+    // --- Early access: ninja star throwing, portrait, phone first. No scores.
+    {
+      name: "Ninja Star",
+      added: "2026-12-27T20:30:00-07:00",
+      availableOnMobile: true,
+      earlyAccess: true,
+      videoUrl: "/game-recordings/NinjaStar.mp4",
+      hasLeaderboard: false,
+      cartridge: {
+        color: "#2b3a8c",
+        tagline: "Flick stars at paper ninjas.",
+        font: { family: "Bangers" },
+        about: { released: "2026", players: "1 player", genre: "Action", developer: "sclondon" },
+        backNote: "Flick to throw, bend the flick to curve. Draw a circle or a zigzag to use a scroll.",
+      },
+      game: (
+        <GameRenderer
+          title="Ninja Star"
+          url={NINJA_STAR_URL}
           reservedVerticalSpace={GAME_TOOLBAR_HEIGHT}
         />
       ),
