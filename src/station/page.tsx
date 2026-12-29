@@ -39,6 +39,7 @@ import type { Boards } from "./StationScene.tsx";
 import { ROW_DONE_MS } from "./arcadeRow.ts";
 import { stationPlaceFor } from "./places.ts";
 
+const FortuneTeller = lazy(() => import("./fortune/FortuneTeller.tsx"));
 const StationScene = lazy(() => import("./StationScene.tsx"));
 const CartridgeArcade = lazy(() => import("../pages/ArcadeV2/CartridgeArcade.tsx"));
 
@@ -303,11 +304,14 @@ export default function StationPage() {
   // plaque, so the scoreboard doesn't come up full screen over it)
   const toChampion = useRef(false);
   const forChampion = useRef(false);
+  // (and up to the flyer stand for the fortune teller in its cupboard)
+  const toTeller = useRef(false);
   useEffect(() => {
     const paper = toPaper.current;
     forChampion.current = at === "departures" && toChampion.current;
-    setZoom(at === "bench" && toRadio.current ? "radio" : forChampion.current ? "champion" : at === "bulletin" && paper !== null ? `paper-${paper}` : null);
+    setZoom(at === "bench" && toRadio.current ? "radio" : at === "events" && toTeller.current ? "teller" : forChampion.current ? "champion" : at === "bulletin" && paper !== null ? `paper-${paper}` : null);
     toRadio.current = false;
+    toTeller.current = false;
     toChampion.current = false;
     toPaper.current = null;
     // A big screen is never just stood at the board (a link straight to it, say): back to the platform
@@ -348,6 +352,7 @@ export default function StationPage() {
     const flyerIndex = flyers.findIndex((flyer) => flyer.id === open || (open === "event" && flyer.id === "event"));
     setCardIndex(at === "mail" && open === "register" ? 1 : 0);
     if (at === "events" && flyerIndex >= 0) setZoom(flyerSpot(flyerIndex));
+    if (at === "events" && open === "teller") setZoom("teller");
     const next: Held | null =
       at === "tickets" && open === "shop"
         ? { kind: "shop" }
@@ -399,6 +404,15 @@ export default function StationPage() {
   const onPart = (part: string) => {
     if (part === "tikibar") {
       setToTikiBar(true);
+      return;
+    }
+    // The cupboard under the flyers: the fortune teller's
+    if (part === "teller") {
+      if (at === "events") setZoom("teller");
+      else {
+        toTeller.current = true;
+        select("events");
+      }
       return;
     }
     // The radio on the bench: up close to it (its keys and screen are its own: StationScene)
@@ -743,6 +757,13 @@ export default function StationPage() {
     else if (id === "tickets") setHeld({ kind: "window" });
     else setHeld(null);
   };
+  const goToTeller = () => {
+    setDirectoryPaper(null);
+    setHeld(null);
+    setDirectoryOpen(false);
+    skipRef.current?.focus();
+    onPart("teller");
+  };
   const directoryVisible = sceneFailed || directoryOpen;
   const directory = (
     <nav id="station-directory" ref={directoryRef} onFocusCapture={() => { if (!directoryOpen && !sceneFailed) setDirectoryOpen(true); }} tabIndex={-1} aria-label="Station directory"
@@ -754,6 +775,7 @@ export default function StationPage() {
         <button type="button" className={plateButton} onClick={() => directoryStop("mail", "register")}>Settings</button>
         <button type="button" className={plateButton} onClick={() => directoryStop("events", "calendar")}>Calendar</button>
         <button type="button" className={plateButton} onClick={goToTikiBar}>Tiki Bar</button>
+        {!sceneFailed && <button type="button" className={plateButton} onClick={goToTeller}>Fortune teller</button>}
       </div>
       {!sceneFailed && <button type="button" className={plateButton} onClick={() => { setDirectoryOpen(false); skipRef.current?.focus(); }}>Return to the scene</button>}
       <section className="mt-5 space-y-3" aria-label="Object contents">
@@ -920,6 +942,12 @@ export default function StationPage() {
         {/* The capsule machine has no card: it's worked by hand, with its counter and prize over the scene */}
         {!directoryVisible && at === "capsule" && <Capsule signedIn={signedIn} goTo={goTo} />}
         {!directoryVisible && <TicketDrop hold={Boolean(playing || transition)} />}
+        {/* The fortune teller's question, answer and printed fortune, over her cupboard */}
+        {!directoryVisible && at === "events" && zoom === "teller" && (
+          <Suspense fallback={null}>
+            <FortuneTeller session={session} />
+          </Suspense>
+        )}
         {/* The ticketmaster has a word for you as you walk up */}
         <ClerkSays arrived={!directoryVisible && at === "tickets" && atArrived && !held} />
 
