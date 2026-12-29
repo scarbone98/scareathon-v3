@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import PixelArrow from "../../station/style/PixelArrow";
 import { usePetSave } from "../../station/things/PetSave";
 import { useSession } from "../PictoBox/api";
@@ -7,7 +7,7 @@ import { useSession } from "../PictoBox/api";
 // The Tiki Bar: a small 3D bar (a Godot web build, github.com/Sclondon/TikiBar) that keeps your cocktails.
 // The arcade's cartridge opens this same page in its cabinet, so both show the same list. Point
 // VITE_TIKI_BAR_URL at a local build to try one that isn't live yet.
-const TIKI_BAR_URL = (import.meta.env.VITE_TIKI_BAR_URL as string | undefined) || "https://sclondon.github.io/TikiBar/build/index.html?v=b7cd427";
+const TIKI_BAR_URL = (import.meta.env.VITE_TIKI_BAR_URL as string | undefined) || "https://sclondon.github.io/TikiBar/build/index.html?v=70043c2";
 const TIKI_BAR_ORIGIN = new URL(TIKI_BAR_URL).origin;
 
 // In the arcade's cabinet, whose own bar has the way out
@@ -19,6 +19,8 @@ const IN_CABINET = window.parent !== window;
 // sends nothing up until one has been.
 export default function TikiBarPage() {
   const navigate = useNavigate();
+  // (through the station's little door: back out of it, to where you were stood)
+  const fromStation = Boolean((useLocation().state as { fromStation?: boolean } | null)?.fromStation);
   const session = useSession();
   const frame = useRef<HTMLIFrameElement>(null);
   // (every change goes up at once: there are few, and you may leave straight after)
@@ -62,7 +64,7 @@ export default function TikiBarPage() {
       {!IN_CABINET && (
         <button
           type="button"
-          onClick={() => navigate("/station")}
+          onClick={() => (fromStation ? navigate(-1) : navigate("/station"))}
           aria-label="Back to the station"
           title="Back"
           className="absolute left-2 z-10 flex min-h-11 items-center p-1 opacity-80 transition hover:opacity-100 active:translate-y-px md:left-3"
