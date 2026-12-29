@@ -56,6 +56,7 @@ import cartsRoutes, { CARTS_SQL } from './routes/carts.js';
 import petItemsRoutes, { PET_ITEMS_SQL } from './routes/petItems.js';
 import petShowRoutes, { PET_SHOW_SQL } from './routes/petShow.js';
 import petSaveRoutes, { PET_SAVE_SQL } from './routes/petSave.js';
+import tikiBarRoutes from './routes/tikiBar.js';
 import websocket from '@fastify/websocket';
 import pool from './db/mockDB.js';
 import complianceRoutes from './routes/compliance.js';
@@ -178,6 +179,7 @@ async function main() {
                 await runStartupSql(pool, CARTS_SQL); // cartridges sold at the counter
                 await runStartupSql(pool, PET_ITEMS_SQL); // supplies for the cellar's cryptlin and the aquarium
                 await runStartupSql(pool, PET_SAVE_SQL); // a creature's save, kept on its keeper's account
+                await runStartupSql(pool, await readFile(new URL('./db/migrations/20261230_tiki_bar.sql', import.meta.url), 'utf8')); // the Tiki Bar's drinks, one bar for everybody
                 await runStartupSql(pool, PET_SHOW_SQL); // the Friday show for the best kept cryptlin
                 await runStartupSql(pool, BACKGROUND_BANNERS_SQL); // background items become banners
                 await runStartupSql(pool, await readFile(new URL('./db/migrations/20261003_halloween_items.sql', import.meta.url), 'utf8')); // eight new shop items
@@ -349,6 +351,7 @@ async function main() {
         fastify.register(petItemsRoutes, { prefix: '/pet-items' });
         fastify.register(petShowRoutes, { prefix: '/pet-show' });
         fastify.register(petSaveRoutes, { prefix: '/pet-save' });
+        fastify.register(tikiBarRoutes, { prefix: '/tiki-bar' });
         fastify.register(capsuleRoutes, { prefix: '/capsule' });
         if (isCasinoEnabled()) {
             fastify.register(casinoRoutes, { prefix: '/casino' });

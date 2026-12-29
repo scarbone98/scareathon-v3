@@ -77,6 +77,8 @@ export function isOptionalAuthRoute(method, url) {
         url.startsWith('/wayside-online/threads') ||
         // The radio's other frequency: anyone can hear everyone's One Man Band tunes
         url.startsWith('/band-songs/air') ||
+        // The Tiki Bar's drinks: anyone can see them; signed in, an admin is told they may change them
+        url.split('?')[0] === '/tiki-bar/drinks' ||
         // How players look (the lounge draws everyone in it, for guests too)
         url.startsWith('/user/looks')
     );
