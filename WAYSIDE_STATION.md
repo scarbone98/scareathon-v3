@@ -168,6 +168,20 @@ vent shows NO SIGNAL bars, shaking the phone rocks the machine, drops dust and c
 - The in-site games (`/horde-rush`, `/wayside-fury`, `/frog-ball`, ...) and `/reset-password` are classic routes the station
   still uses. They must survive when the classic site is removed (see the design doc's Switch-over plan).
 
+## Link previews (the picture in a message)
+
+- The user, 2026-12-29: the picture "shouldnt reference scareathon or haunted, needs to reflect thr vibe of the
+  website more", and should change with "the page / game I'm sending". The plain one is a picture composed in the
+  station's own scene (`public/share/station.jpg`): a hanging name sign, the train in, a low moon, no notice board. To
+  take it again, `git apply art/station/share_picture.patch` (never commit that), open `?season=none&hour=18.4&weather=clear`
+  at 1200x630, set `window.__shot = {pos:[0.3,1.65,1.4],look:[-5,1.8,0.1],fov:57,train:-5.9,sign:[-3.2,3.2,0.35,2.5],moon:[-75,14,2]}`; the old `og-image.png` is retired, kept.
+- Apps read only a page's `<head>`, never its code. The build writes a copy of `index.html` per game and place
+  (`share/pages.ts`, from `games.tsx`), and `middleware.ts` serves it by address (`share/links.ts`: places,
+  and the in-site games' own addresses). Static copies, not a function per request (Claude's pick): nothing to
+  run or fail, and a name with no copy falls through to the ordinary page.
+- A new or re-recorded game: `npm run share:cards -- <FilmName>` cuts its 1200x630 card from its film. Without one
+  its small still is used. The plugged-in game is already in the address bar, so that is the link to send.
+
 ## Gotchas
 
 - Files are CRLF on disk; scripted edits must match line endings.

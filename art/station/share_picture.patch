@@ -1,0 +1,46 @@
+diff --git a/src/station/StationScene.tsx b/src/station/StationScene.tsx
+index 9a0fead4..eb66f3e9 100644
+--- a/src/station/StationScene.tsx
++++ b/src/station/StationScene.tsx
+@@ -155,7 +155,7 @@ const SIGN_Y = 3.22; // the line the signs along the wall hang on, level with th
+ const END_X = -7.0; // the platform's far end, past the lockers: a railing, and the scenic view
+ const PLATFORM_W = 30 - END_X; // the platform, wall and canopy run from END_X out of sight to the right
+ const PLATFORM_MID = (30 + END_X) / 2;
+-const RENDER_HEIGHT = 640; // rows of pixels the scene is drawn at, whatever the screen size
++const RENDER_HEIGHT = 630; // rows of pixels the scene is drawn at, whatever the screen size
+ const LAMP_IDLE = 9;
+ const LAMP_LIT = 26;
+ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+@@ -3351,7 +3351,7 @@ export default function StationScene({ at, heading, onSelect, onTurn, boards, pa
+       const material = new MeshBasicMaterial({ map: webTexture(spokes, gap, sag, torn), transparent: true, opacity: 0.5, depthWrite: false, side: DoubleSide });
+       const web = plane(size, size, material, x + (corner > 0 ? -size / 2 : size / 2), 3.72 - (size - 0.7) / 2, WALL_Z + 0.02);
+       web.rotation.z = corner > 0 ? Math.PI / 2 : Math.PI;
+-      scene.add(web);
++      web.visible = false; scene.add(web);
+     });
+     // A lamp either side of where you stand, the same distance off
+     [HUB.pos[0] - 4.6, HUB.pos[0] + 4.6].forEach((x) => {
+@@ -5318,6 +5318,23 @@ export default function StationScene({ at, heading, onSelect, onTurn, boards, pa
+         }
+       }
+ 
++      { const sh = (window as any).__shot; if (sh) {
++        camera.clearViewOffset(); camera.fov = sh.fov; camera.updateProjectionMatrix();
++        camera.position.set(sh.pos[0], sh.pos[1], sh.pos[2]); camera.rotation.z = 0; camera.lookAt(sh.look[0], sh.look[1], sh.look[2]);
++        if (!(window as any).__hung) { (window as any).__hung = true;
++          const sign = new Group(); const [sx, sy, sz, sw] = sh.sign;
++          const iron = standard("#1b1d22", 0.6);
++          sign.add(box(sw + 0.08, sw * 0.17 + 0.08, 0.06, iron, 0, 0, 0));
++          sign.add(plane(sw, sw * 0.17, new MeshBasicMaterial({ map: stationSign("WAYSIDE STATION"), color: "#ffffff" }), 0, 0, 0.035));
++          [-sw * 0.38, sw * 0.38].forEach((x) => sign.add(box(0.025, 0.9, 0.025, iron, x, 0.6, 0)));
++          const glow = new PointLight("#ffb060", 7, 7, 1.6); glow.position.set(-2.2, 2.7, 0.1); scene.add(glow);
++          sign.position.set(sx, sy, sz); sign.rotation.y = Math.PI / 2; scene.add(sign); (window as any).__sign = sign;
++        }
++        { const [sx, sy, sz] = sh.sign; (window as any).__sign.position.set(sx, sy, sz); }
++        scene.traverse((o) => { if (o.userData.notes) o.visible = false; });
++        moon.position.set(sh.moon[0], sh.moon[1], sh.moon[2]); moonGlow.position.copy(moon.position); (moon.material as SpriteMaterial).opacity = 1; (moonGlow.material as SpriteMaterial).opacity = 0.8;
++        watcher.visible = false; if (sh.train !== undefined) { train.visible = true; train.position.x = sh.train; } else train.visible = false;
++      } }
+       renderer.render(scene, camera);
+ 
+       // Whether the cabinet's anywhere on screen, so its preview plays from every view of it

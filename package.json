@@ -32,6 +32,7 @@
     "check:frog-ball": "node scripts/frog-ball-stages.mjs",
     "check:frog-ball-coop": "node scripts/frog-ball-coop.mjs",
     "stills:arcade": "node scripts/make-cartridge-stills.mjs",
+    "share:cards": "node scripts/make-share-cards.mjs",
     "upload:recordings": "node --env-file=.env scripts/upload-recordings.mjs",
     "upload:daily-puzzles": "node --env-file=.env scripts/upload-daily-puzzles.mjs",
     "art:avatar": "node scripts/pixel-avatar/build.mjs",
