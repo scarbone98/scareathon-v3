@@ -821,107 +821,74 @@ function drawChristmasPoster(ctx: CanvasRenderingContext2D, w: number, h: number
   ctx.strokeRect(10, 10, w - 20, h - 20);
 }
 
-// The way into the Tiki Bar: a small door on the left-hand cupboard of the events stand. Woven
-// rattan in a frame of lashed bamboo, with warm light behind it coming faintly through the gaps in
-// the weave, and leaking out round its edges and on to the floor. It's 0.6 by 0.53 m,
-// hung on its left edge, with the light behind it; tapped, it swings open and you go through
-// (see `goThrough` in the scene, and `goToTikiBar` in page.tsx)
-function buildTikiDoor() {
-  const group = new Group();
-  const [W, H] = [0.6, 0.53];
+// What's carved on a cupboard door, in a 96 by 84 of its own: a tiki on one, a crystal ball on the other
+const CARVINGS = {
+  tiki: "M30 13H66L70 25L66 60L57 72H39L30 60L26 25ZM30 29H44M52 29H66M33 36H43V41H33ZM53 36H63V41H53ZM48 31V48L43 52H53L48 48M37 57H59V65H37ZM48 57V65",
+  ball: "M48 11A25 25 0 1 1 47.9 11ZM34 58L28 72H68L62 58M36 34A13 13 0 0 1 46 22M48 28L51 36L59 39L51 42L48 50L45 42L37 39L45 36Z",
+};
+// The doors of the events stand's two cupboards: a pair, in the stand's own wood, each hung on its
+// outer edge, with a line cut round it and one plain thing carved in the middle. `side`: -1 the left
+// one, 1 the right. Its middle's the group's
+function buildCupboardDoor(side: 1 | -1, carving: keyof typeof CARVINGS, face: Material, brass: Material) {
+  const [W, H] = [0.64, 0.56];
   const door = new Group();
-  door.position.x = -W / 2;
-  // The weave, over and under in broad bands of three canes each, big enough to be made out from
-  // across the platform. Drawn twice over: the rattan, and as what lets the light through
-  const [across, down, band] = [99, 88, 11];
-  const weave = (ctx: CanvasRenderingContext2D, light: boolean) => {
-    ctx.fillStyle = light ? "#000000" : "#3a1f0c";
-    ctx.fillRect(0, 0, across, down);
-    for (let row = 0; row < down / band; row += 1)
-      for (let column = 0; column < across / band; column += 1) {
-        const [x, y] = [column * band, row * band];
-        if (light) {
-          // (a chink at each corner where four bands meet)
-          ctx.fillStyle = "#c8701e";
-          ctx.fillRect(x - 1, y - 1, 3, 3);
-          continue;
-        }
-        const lying = (row + column) % 2 === 0;
-        // Each band is a little proud in the middle, and dips dark under its neighbours at its ends
-        const cane = (at: number, from: number, long: number, colour: string) => {
-          ctx.fillStyle = colour;
-          if (lying) ctx.fillRect(x + from, y + at, long, 2);
-          else ctx.fillRect(x + at, y + from, 2, long);
-        };
-        [1, 4, 7].forEach((at, i) => {
-          cane(at, 0, band, lying ? "#8a5a26" : "#63391a");
-          cane(at, 2, band - 4, lying ? ["#dcae62", "#d0a055", "#c08f48"][i] : ["#a8713a", "#9c6630", "#8c5828"][i]);
-        });
-      }
-  };
-  const rattan = standard("#ffffff", 0.8, paint(across, down, (ctx) => weave(ctx, false)));
-  rattan.emissiveMap = paint(across, down, (ctx) => weave(ctx, true));
-  rattan.emissive = new Color("#ffffff");
-  rattan.emissiveIntensity = 1;
-  const plank = standard("#5a3519", 0.9);
-  door.add(box(W, H, 0.02, plank, W / 2, 0, 0));
-  door.add(plane(W - 0.04, H - 0.04, rattan, W / 2, 0, 0.011));
-  door.add(box(0.025, 0.07, 0.03, standard("#b08a3a", 0.35), W - 0.085, 0.02, 0.026)); // its handle
-  // The bamboo round it, a pole to a side, ringed at its joints, and rope at the corners
-  const bamboo = standard("#ffffff", 0.6, paint(8, 64, (ctx, w, h) => {
-    ctx.fillStyle = "#c9a253";
-    ctx.fillRect(0, 0, w, h);
-    [14, 36, 57].forEach((y) => {
-      ctx.fillStyle = "#e6cc86";
-      ctx.fillRect(0, y - 2, w, 2);
-      ctx.fillStyle = "#6e4d1e";
-      ctx.fillRect(0, y, w, 2);
-    });
+  door.position.x = (side * W) / 2;
+  door.add(box(W, H, 0.03, face, (-side * W) / 2, 0, 0));
+  door.add(box(0.025, 0.06, 0.03, brass, -side * (W - 0.05), 0, 0.025));
+  // (cut into the wood: the groove dark, and the light caught on its lower edge)
+  const cut = standard("#ffffff", 1, paint(384, 336, (ctx) => {
+    ctx.scale(4, 4);
+    ctx.lineJoin = ctx.lineCap = "round";
+    const shape = new Path2D(CARVINGS[carving]);
+    const line = (dx: number, dy: number, style: string, width: number) => {
+      ctx.save();
+      ctx.translate(dx, dy);
+      ctx.strokeStyle = style;
+      ctx.lineWidth = width;
+      ctx.strokeRect(12.5, 6.5, 71, 71);
+      ctx.stroke(shape);
+      ctx.restore();
+    };
+    line(0.7, 0.8, "rgba(150,112,78,0.55)", 2.6);
+    line(0, 0, "#1f130b", 2.6);
   }));
-  const rope = standard("#8a6a3c", 1);
-  const pole = (length: number, x: number, y: number, flat: boolean) => {
-    const mesh = new Mesh(new CylinderGeometry(0.021, 0.021, length, 10), bamboo);
-    mesh.position.set(x, y, flat ? 0.02 : 0.026);
-    if (flat) mesh.rotation.z = Math.PI / 2;
-    door.add(mesh);
-  };
-  [1, -1].forEach((side) => {
-    pole(W, W / 2, side * (H / 2 - 0.021), true);
-    pole(H, W / 2 + side * (W / 2 - 0.021), 0, false);
-    [1, -1].forEach((up) => door.add(box(0.05, 0.05, 0.05, rope, W / 2 + side * (W / 2 - 0.021), up * (H / 2 - 0.021), 0.026)));
-  });
-  door.userData.swing = -1;
+  cut.transparent = true;
+  cut.depthWrite = false;
+  door.add(plane(W, H, cut, (-side * W) / 2, 0, 0.0158));
+  door.userData.swing = side;
+  return door;
+}
+
+// The way into the Tiki Bar: the events stand's left-hand cupboard. Shut, it's a cupboard like the one
+// beside it; tapped, it swings open on warm light and you go through (see `goThrough` in the scene,
+// and `goToTikiBar` in page.tsx)
+function buildTikiDoor(face: Material, brass: Material) {
+  const group = new Group();
+  const door = buildCupboardDoor(-1, "tiki", face, brass);
   // (tapped, it doesn't stay to be shut again: it's gone through)
   door.userData.leadsTo = "tikibar";
   group.add(opens(door, "door"));
-
-  // What's behind it: warm light, filling the opening
-  group.add(
-    plane(
-      W + 0.028,
-      H + 0.028,
-      new MeshBasicMaterial({
-        fog: false,
-        map: paint(64, 64, (ctx, w, h) => {
-          const warm = ctx.createRadialGradient(w / 2, h / 2, 4, w / 2, h / 2, w * 0.7);
-          warm.addColorStop(0, "#ffd48a");
-          warm.addColorStop(1, "#ff9a3a");
-          ctx.fillStyle = warm;
-          ctx.fillRect(0, 0, w, h);
-        }),
-      }),
-      0,
-      0,
-      -0.013
-    )
-  );
-  // ...and what gets out: over the wood round it, and on the floor in front
-  const spill = new MeshBasicMaterial({ map: glowTexture(), color: "#ff9a3a", transparent: true, opacity: 0.5, blending: AdditiveBlending, depthWrite: false, fog: false });
-  group.add(plane(1.15, 1.0, spill, 0, 0, -0.012));
+  const warm = new MeshBasicMaterial({
+    fog: false,
+    map: paint(64, 64, (ctx, w, h) => {
+      const g = ctx.createRadialGradient(w / 2, h / 2, 4, w / 2, h / 2, w * 0.7);
+      g.addColorStop(0, "#ffd48a");
+      g.addColorStop(1, "#ff9a3a");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+    }),
+  });
+  const inside = plane(0.65, 0.58, warm, 0, 0, -0.03);
+  inside.visible = false; // (not till it's ajar: it would show at the crack)
+  group.add(inside);
+  // ...and what gets out as it opens, on the floor in front (none while it's shut)
+  const spill = new MeshBasicMaterial({ map: glowTexture(), color: "#ff9a3a", transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, fog: false });
   const onFloor = plane(1.1, 0.7, spill, 0, -0.355, 0.3);
   onFloor.rotation.x = -Math.PI / 2;
   group.add(onFloor);
   group.userData.spill = spill;
+  group.userData.door = door;
+  group.userData.inside = inside;
   return group;
 }
 
@@ -968,10 +935,10 @@ function buildEvents() {
   group.add(parlour);
   group.userData.parlour = parlour;
   // The left-hand cupboard is the way into the Tiki Bar
-  const tiki = buildTikiDoor();
-  tiki.position.set(-0.36, 0.36, 0.27);
+  const tiki = buildTikiDoor(face, brass);
+  tiki.position.set(-0.36, 0.36, 0.26);
   group.add(tiki);
-  group.userData.tikiSpill = tiki.userData.spill;
+  group.userData.tiki = tiki;
   // The drawers pull out, a tap each (and shut, another), and the right-hand cupboard's door swings open
   [-0.36, 0.36].forEach((x) => {
     const drawer = new Group();
@@ -1003,12 +970,8 @@ function buildEvents() {
     }
     group.add(opens(drawer, "drawer"));
     if (x < 0) return;
-    // (hung on its outer edge)
-    const door = new Group();
+    const door = buildCupboardDoor(1, "ball", face, brass);
     door.position.set(x + 0.32, 0.36, 0.26);
-    door.add(box(0.64, 0.56, 0.03, face, -0.32, 0, 0));
-    door.add(box(0.025, 0.06, 0.03, brass, -0.58, 0.04, 0.025));
-    door.userData.swing = 1;
     // (tapped, it's the page that opens it, and walks you up to who's behind it: see the loop)
     door.userData.asksFor = "teller";
     group.userData.tellerDoor = door;
@@ -4572,7 +4535,10 @@ export default function StationScene({ at, heading, onSelect, onTurn, boards, pa
     (events.userData.parlour as Group).add(fortune.group);
     const tellerDoor = (events.userData.tellerDoor as Group).userData.opens as { open: boolean; k: number };
     let tellerCalled = false;
-    let tellerClose = false; // up over her ball, rather than in front of the parlour
+    let tellerSeen = 0; // when she was last seen to
+    let viewShift = 0; // how far up the page the picture's moved, in pixels, to leave room under her
+    let shiftedFor = "";
+    let tellerSway = 1; // how much of the station's idle sway the camera has
     const withTeller = () => latest.current.at === "events" && latest.current.zoom === "teller";
     const updateTeller = (t: number) => {
       const visiting = withTeller();
@@ -4590,14 +4556,36 @@ export default function StationScene({ at, heading, onSelect, onTurn, boards, pa
         teller.set("ready");
         teller.onAwake?.();
       }
-      const close = visiting && (teller.phase === "gazing" || teller.phase === "telling");
-      if (close !== tellerClose) {
-        tellerClose = close;
-        if (visiting) {
-          goal = fortune.pose(close, camera);
-          gsap.killTweensOf(cam);
-          gsap.to(cam, { ...goal, yaw: cam.yaw + wrapAngle(-cam.yaw), duration: reduced ? 0 : 1.25, ease: "power2.inOut" });
+      // Once you're there the camera's hers: square on, easing in as the ball fills, and right up to
+      // it for the words. (It's moved up the page to leave room for what's under it: looking down
+      // instead would tip her over)
+      const dt = Math.min(Math.max(t - tellerSeen, 0), 0.1);
+      tellerSeen = t;
+      const { shift, ...stand } = fortune.pose(camera, width, height);
+      if (visiting && !arrival.active) {
+        fortune.approach(dt, reduced);
+        if (!gsap.isTweening(cam)) {
+          const k = reduced ? 1 : 1 - Math.exp(-9 * dt);
+          (["x", "y", "z", "yaw", "pitch"] as const).forEach((each) => (cam[each] += (each === "yaw" ? wrapAngle(stand.yaw - cam.yaw) : stand[each] - cam[each]) * k));
+          goal = stand;
         }
+      } else fortune.approach(dt, true);
+      const wantShift = visiting ? shift : 0;
+      viewShift = reduced ? wantShift : viewShift + (wantShift - viewShift) * (1 - Math.exp(-(visiting ? 7 : 5) * dt));
+      if (Math.abs(viewShift) < 0.4 && !visiting) viewShift = 0;
+      const view = [width, height, viewShift.toFixed(2), visiting].join();
+      if (view !== shiftedFor) {
+        shiftedFor = view;
+        camera.near = visiting ? 0.03 : 0.1; // (her ball's nearer than anything else gets)
+        if (viewShift) camera.setViewOffset(width, height, 0, viewShift, width, height);
+        else camera.clearViewOffset();
+        camera.updateProjectionMatrix();
+      }
+      if (visiting) {
+        const { x, y, z } = fortune.jolt(t, reduced);
+        camera.position.x += x;
+        camera.position.y += y;
+        camera.position.z += z;
       }
       fortune.update(t, reduced, tellerDoor.k, look, camera, width, height);
     };
@@ -4625,7 +4613,10 @@ export default function StationScene({ at, heading, onSelect, onTurn, boards, pa
       // The champion's plaque beside the scoreboard, up close
       if (stopId === "departures" && latest.current.zoom === "champion" && championPoseRef.current) return championPoseRef.current();
       // The fortune teller's cupboard
-      if (withTeller()) return fortune.pose(tellerClose, camera);
+      if (withTeller()) {
+        const { x, y, z, yaw, pitch } = fortune.pose(camera, width, height);
+        return { x, y, z, yaw, pitch };
+      }
       // Reading something up close: square on to it (a leaning flyer is looked down at),
       // just far enough back that all of it fits
       const zoomed = latest.current.zoom ? placed.find(({ spec }) => spec.id === latest.current.zoom && spec.stop === stopId) : null;
@@ -5114,7 +5105,9 @@ export default function StationScene({ at, heading, onSelect, onTurn, boards, pa
       stirLitter();
       moveLitter();
       movePicked();
-      const sway = reduced ? 0 : 1;
+      // (and less of it, the nearer: a hand's breadth from the fortune teller's ball, it would be seasick)
+      tellerSway += ((withTeller() ? 0.1 : 1) - tellerSway) * 0.05;
+      const sway = reduced ? 0 : tellerSway;
       camera.position.set(cam.x, cam.y + Math.sin(t * 0.9) * 0.01 * sway, cam.z);
       camera.rotation.set(cam.pitch + look.pitch + Math.sin(t * 0.5) * 0.004 * sway, cam.yaw + look.yaw + Math.sin(t * 0.37) * 0.006 * sway, 0);
 
@@ -5129,10 +5122,10 @@ export default function StationScene({ at, heading, onSelect, onTurn, boards, pa
       overhead.intensity = reduced ? 11 : 11 * (0.8 + 0.2 * Math.sin(t * 5.1) * Math.sin(t * 1.7 + 1));
       tickRadio(t);
       updateTeller(t);
-      if (!reduced) {
-        // (the light round the Tiki Bar's door, as from a fire inside)
-        (events.userData.tikiSpill as MeshBasicMaterial).opacity = 0.5 + Math.sin(t * 2.1) * 0.05 + Math.sin(t * 5.3) * 0.03;
-      }
+      // (the Tiki Bar's light, on the floor as its door opens)
+      const tiki = (events.userData.tiki as Group).userData as { spill: MeshBasicMaterial; door: Group; inside: Mesh };
+      tiki.spill.opacity = 0.55 * (tiki.door.userData.opens as { k: number }).k;
+      tiki.spill.visible = tiki.inside.visible = tiki.spill.opacity > 0;
       // (the time of day, looked at again every twenty seconds)
       if (t - skyLookedAt > 20) {
         skyLookedAt = t;

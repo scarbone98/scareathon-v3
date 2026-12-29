@@ -945,7 +945,7 @@ export default function StationPage() {
         {/* The fortune teller's question, answer and printed fortune, over her cupboard */}
         {!directoryVisible && at === "events" && zoom === "teller" && (
           <Suspense fallback={null}>
-            <FortuneTeller session={session} />
+            <FortuneTeller />
           </Suspense>
         )}
         {/* The ticketmaster has a word for you as you walk up */}
