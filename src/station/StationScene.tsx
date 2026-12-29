@@ -819,9 +819,9 @@ function drawChristmasPoster(ctx: CanvasRenderingContext2D, w: number, h: number
   ctx.strokeRect(10, 10, w - 20, h - 20);
 }
 
-// The way into the Tiki Bar: a small door on the left-hand cupboard of the events stand. A carved
-// plank with a tiki's face, light coming through its eyes and teeth, in a frame of lashed bamboo,
-// and more of that light leaking out round its edges and on to the floor. It's 0.6 by 0.53 m,
+// The way into the Tiki Bar: a small door on the left-hand cupboard of the events stand. Woven
+// rattan in a frame of lashed bamboo, with warm light behind it coming faintly through the gaps in
+// the weave, and leaking out round its edges and on to the floor. It's 0.6 by 0.53 m,
 // hung on its left edge, with the light behind it; tapped, it swings open and you go through
 // (see `goThrough` in the scene, and `goToTikiBar` in page.tsx)
 function buildTikiDoor() {
@@ -829,60 +829,42 @@ function buildTikiDoor() {
   const [W, H] = [0.6, 0.53];
   const door = new Group();
   door.position.x = -W / 2;
-  // The carving, drawn twice over: in wood, and as what lets the light through
-  const [across, down] = [96, 84];
-  const face = (ctx: CanvasRenderingContext2D, wood: boolean) => {
-    const rect = (x: number, y: number, w: number, h: number, colour: string) => {
-      ctx.fillStyle = colour;
-      ctx.fillRect(x, y, w, h);
-      ctx.fillRect(across - x - w, y, w, h); // (the same on the other side)
-    };
-    if (wood) {
-      ctx.fillStyle = "#7a4a26";
-      ctx.fillRect(0, 0, across, down);
-      drawGrain(ctx, across, down, 41);
-      // (the wood round the head cut back dark, a zigzag crown over it)
-      rect(0, 0, 14, down, "#3f2212");
-      rect(14, 0, 34, 6, "#3f2212");
-      for (let i = 0; i < 4; i += 1) {
-        rect(14 + i * 9, 6, 7, 2, "#3f2212");
-        rect(16 + i * 9, 8, 3, 2, "#3f2212");
+  // The weave, over and under in broad bands of three canes each, big enough to be made out from
+  // across the platform. Drawn twice over: the rattan, and as what lets the light through
+  const [across, down, band] = [99, 88, 11];
+  const weave = (ctx: CanvasRenderingContext2D, light: boolean) => {
+    ctx.fillStyle = light ? "#000000" : "#3a1f0c";
+    ctx.fillRect(0, 0, across, down);
+    for (let row = 0; row < down / band; row += 1)
+      for (let column = 0; column < across / band; column += 1) {
+        const [x, y] = [column * band, row * band];
+        if (light) {
+          // (a chink at each corner where four bands meet)
+          ctx.fillStyle = "#c8701e";
+          ctx.fillRect(x - 1, y - 1, 3, 3);
+          continue;
+        }
+        const lying = (row + column) % 2 === 0;
+        // Each band is a little proud in the middle, and dips dark under its neighbours at its ends
+        const cane = (at: number, from: number, long: number, colour: string) => {
+          ctx.fillStyle = colour;
+          if (lying) ctx.fillRect(x + from, y + at, long, 2);
+          else ctx.fillRect(x + at, y + from, 2, long);
+        };
+        [1, 4, 7].forEach((at, i) => {
+          cane(at, 0, band, lying ? "#8a5a26" : "#63391a");
+          cane(at, 2, band - 4, lying ? ["#dcae62", "#d0a055", "#c08f48"][i] : ["#a8713a", "#9c6630", "#8c5828"][i]);
+        });
       }
-      rect(14, 14, 34, 2, "#c98f4e");
-      // Ears, with plugs in them
-      rect(6, 24, 7, 30, "#8c5a2e");
-      rect(8, 42, 3, 6, "#c98f4e");
-      // Brows, frowning down to the nose, stepped as the eyes under them are
-      for (let i = 0; i < 6; i += 1) {
-        rect(16 + i * 4, 20 + i, 4, 4, "#c98f4e");
-        rect(16 + i * 4, 24 + i, 4, 13, "#2e170b");
-      }
-      // A long nose, broad at the bottom
-      rect(43, 20, 5, 30, "#a8703c");
-      rect(38, 40, 10, 9, "#c98f4e");
-      rect(41, 45, 4, 3, "#2e170b");
-      // A great open mouth, lipped all round
-      rect(16, 52, 32, 27, "#c98f4e");
-      rect(19, 55, 29, 21, "#2e170b");
-    } else {
-      ctx.fillStyle = "#000000";
-      ctx.fillRect(0, 0, across, down);
-    }
-    // The light: slanting eyes, and between the teeth
-    for (let i = 0; i < 4; i += 1) rect(20 + i * 4, 28 + i, 4, 5, "#ffb24a");
-    rect(21, 62, 27, 7, "#ffb24a");
-    for (let i = 0; i < 4; i += 1) {
-      rect(22 + i * 7, 55, 5, 9, wood ? "#d9b680" : "#000000");
-      rect(22 + i * 7, 68, 5, 8, wood ? "#d9b680" : "#000000");
-    }
   };
-  const carved = standard("#ffffff", 0.85, paint(across, down, (ctx) => face(ctx, true)));
-  carved.emissiveMap = paint(across, down, (ctx) => face(ctx, false));
-  carved.emissive = new Color("#ffffff");
-  carved.emissiveIntensity = 1;
+  const rattan = standard("#ffffff", 0.8, paint(across, down, (ctx) => weave(ctx, false)));
+  rattan.emissiveMap = paint(across, down, (ctx) => weave(ctx, true));
+  rattan.emissive = new Color("#ffffff");
+  rattan.emissiveIntensity = 1;
   const plank = standard("#5a3519", 0.9);
   door.add(box(W, H, 0.02, plank, W / 2, 0, 0));
-  door.add(plane(W - 0.04, H - 0.04, carved, W / 2, 0, 0.011));
+  door.add(plane(W - 0.04, H - 0.04, rattan, W / 2, 0, 0.011));
+  door.add(box(0.025, 0.07, 0.03, standard("#b08a3a", 0.35), W - 0.085, 0.02, 0.026)); // its handle
   // The bamboo round it, a pole to a side, ringed at its joints, and rope at the corners
   const bamboo = standard("#ffffff", 0.6, paint(8, 64, (ctx, w, h) => {
     ctx.fillStyle = "#c9a253";
@@ -980,7 +962,7 @@ function buildEvents() {
   // What's kept in the right-hand cupboard: a brain in a jar. It glows a little, enough to be
   // seen by in the dark in there, and it turns slowly in whatever it's kept in
   const jar = new Group();
-  jar.position.set(0.52, 0.08, 0.02);
+  jar.position.set(0.42, 0.08, 0.02);
   const jarIron = standard("#2b2a28", 0.5);
   jar.add(new Mesh(new CylinderGeometry(0.135, 0.145, 0.03, 20), jarIron).translateY(0.015)); // its foot
   jar.add(new Mesh(new CylinderGeometry(0.12, 0.125, 0.035, 20), jarIron).translateY(0.395)); // its lid
@@ -1064,14 +1046,6 @@ function buildEvents() {
   jar.add(label);
   group.add(jar);
   group.userData.brain = brain;
-  // Beside it, something in the dark, looking out (left of the jar, and forward of the back,
-  // so that neither the jar nor the post between the cupboards hides it as you turn)
-  const lurker = new MeshBasicMaterial({ color: "#ff3a24", fog: false });
-  [-0.05, 0.05].forEach((dx) => {
-    const eye = new Mesh(new CircleGeometry(0.014, 10), lurker);
-    eye.position.set(0.32 + dx, 0.4, -0.06);
-    group.add(eye);
-  });
   // The left-hand cupboard is the way into the Tiki Bar
   const tiki = buildTikiDoor();
   tiki.position.set(-0.36, 0.36, 0.27);
