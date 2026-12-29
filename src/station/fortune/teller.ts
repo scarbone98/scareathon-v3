@@ -92,8 +92,9 @@ export function buildTeller(glow: CanvasTexture, compile: (thing: Object3D) => P
   const mist = ballMaterial();
   const bones = new Map<string, Object3D>();
   const lit: MeshBasicMaterial[] = []; // what the candle lights
+  // (soft lights, over whatever they reach into: the table, or her brow, would cut an edge in one)
   const light = (size: number, color: string, opacity: number) => {
-    const mesh = new Mesh(new PlaneGeometry(size, size), new MeshBasicMaterial({ map: glow, color, transparent: true, opacity, blending: AdditiveBlending, depthWrite: false, fog: false }));
+    const mesh = new Mesh(new PlaneGeometry(size, size), new MeshBasicMaterial({ map: glow, color, transparent: true, opacity, blending: AdditiveBlending, depthWrite: false, depthTest: false, fog: false }));
     mesh.raycast = untouched;
     return mesh;
   };
