@@ -36,8 +36,18 @@ lockers, arcade). Swipe to turn (desktop: side arrows); tap an object to walk to
 The flyer stand has two cupboards. The left one is a small door of woven rattan in lashed bamboo, warm light leaking round it: tapped, it swings
 open, the camera goes into the light and the page goes dark, then on to `/tiki-bar` (`buildTikiDoor` and `goThrough` in
 `StationScene.tsx`, `goToTikiBar` in `page.tsx`; the Station directory has a button for it). Coming back, by that page's
-arrow or the browser's, is to the flyer stand (`?at=events`), without the train. The right one has a plain door, and
-behind it a brain in a jar. The drawers over them pull out.
+arrow or the browser's, is to the flyer stand (`?at=events`), without the train. The drawers over them pull out.
+
+The right one has a plain door, and behind it a fortune teller the size of a doll, asleep at her table till it's opened
+(`?at=events&open=teller`; tapped from anywhere; a button in the Station directory). Write a question on the slip, or only
+think it, and hold a finger on her crystal ball (or shake the phone: a button asks iPhones for leave first). The answer comes up
+in the ball, then she slides it over, printed. Code is in `src/station/fortune/`: `reading.ts` tells what kind of question it is and
+answers it (yes/no/not yet with how sure she is, one of your options, a time, a drink from your Tiki Bar list, which is only
+read, or something general; plain dice, nothing sent or kept, and a question about self-harm gets a helpline instead);
+`FortuneTeller.tsx` is what's laid over the scene; `teller.ts` is she herself; `signal.ts` is the turn the two share. The model is
+`art/station/build_teller.py` -> `teller.blend` and `public/models/FortuneTeller.glb` (1.3 MB), fetched on coming up to the stand.
+Her light is baked and drawn unlit, because one more real lamp makes three.js compile every lit material in the station again.
+If she can't be fetched the cupboard opens empty. The brain in a jar she replaced is in `retired/brainJar.ts`.
 
 Small interactions: tap a ceiling lamp and it flickers; leaves, stubs and paper scraps are strewn fresh
 each visit and move when tapped or swept; at the arcade, the little terminal answers taps, holding the wire
