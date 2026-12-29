@@ -1793,7 +1793,7 @@ export function createArcadeGames(): MachineData[] {
         />
       ),
     },
-    // --- The owner's cocktails, for everybody to see. A page of its own (/tiki-bar), opened here. No scores.
+    // --- One set of cocktails, for everybody to see. A page of its own (/tiki-bar), opened here. No scores.
     {
       name: "Tiki Bar",
       added: "2026-12-26T18:00:00-07:00",

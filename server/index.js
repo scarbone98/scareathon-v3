@@ -179,6 +179,7 @@ async function main() {
                 await runStartupSql(pool, CARTS_SQL); // cartridges sold at the counter
                 await runStartupSql(pool, PET_ITEMS_SQL); // supplies for the cellar's cryptlin and the aquarium
                 await runStartupSql(pool, PET_SAVE_SQL); // a creature's save, kept on its keeper's account
+                await runStartupSql(pool, await readFile(new URL('./db/migrations/20261230_tiki_bar.sql', import.meta.url), 'utf8')); // the Tiki Bar's drinks, one bar for everybody
                 await runStartupSql(pool, PET_SHOW_SQL); // the Friday show for the best kept cryptlin
                 await runStartupSql(pool, BACKGROUND_BANNERS_SQL); // background items become banners
                 await runStartupSql(pool, await readFile(new URL('./db/migrations/20261003_halloween_items.sql', import.meta.url), 'utf8')); // eight new shop items
