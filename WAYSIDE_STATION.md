@@ -168,6 +168,18 @@ vent shows NO SIGNAL bars, shaking the phone rocks the machine, drops dust and c
 - The in-site games (`/horde-rush`, `/wayside-fury`, `/frog-ball`, ...) and `/reset-password` are classic routes the station
   still uses. They must survive when the classic site is removed (see the design doc's Switch-over plan).
 
+## Link previews (the picture in a message)
+
+- The user, 2026-12-29: the picture "shouldnt reference scareathon or haunted, needs to reflect thr vibe of the
+  website more", and should change with "the page / game I'm sending". The plain one is a real picture of the platform
+  (`public/share/station.jpg`, from `?season=none&face=left`); the old `og-image.png` is retired, kept.
+- Apps read only a page's `<head>`, never its code. The build writes a copy of `index.html` per game and place
+  (`share/pages.ts`, from `games.tsx`), and `middleware.ts` serves it by address (`share/links.ts`: places,
+  and the in-site games' own addresses). Static copies, not a function per request (Claude's pick): nothing to
+  run or fail, and a name with no copy falls through to the ordinary page.
+- A new or re-recorded game: `npm run share:cards -- <FilmName>` cuts its 1200x630 card from its film. Without one
+  its small still is used. The plugged-in game is already in the address bar, so that is the link to send.
+
 ## Gotchas
 
 - Files are CRLF on disk; scripted edits must match line endings.

@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { sharePages } from './share/pages.ts'
 
 function manualChunks(id: string) {
   // Shared CJS helpers must not pull a lazy game engine into React's imports.
@@ -46,6 +47,7 @@ function manualChunks(id: string) {
 export default defineConfig(({ command }) => ({
   plugins: [
     react(),
+    sharePages(),
     {
       name: 'phaser-build-flags',
       apply: 'build',
