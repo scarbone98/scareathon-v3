@@ -4571,13 +4571,14 @@ export default function StationScene({ at, heading, onSelect, onTurn, boards, pa
     const fortune = buildTeller(glowTexture(), (thing) => compileShaders(renderer, thing, camera, scene));
     (events.userData.parlour as Group).add(fortune.group);
     const tellerDoor = (events.userData.tellerDoor as Group).userData.opens as { open: boolean; k: number };
+    let tellerCalled = false;
     let tellerClose = false; // up over her ball, rather than in front of the parlour
     const withTeller = () => latest.current.at === "events" && latest.current.zoom === "teller";
     const updateTeller = (t: number) => {
       const visiting = withTeller();
-      if (latest.current.at === "events" || visiting) {
-        if (!teller.failed || (visiting && !tellerDoor.open)) fortune.load();
-      }
+      // (fetched on coming up to the stand; if that failed, once more each time she's called on)
+      if (latest.current.at === "events" && (!teller.failed || (visiting && !tellerCalled))) fortune.load();
+      tellerCalled = visiting;
       // (the door waits for her to be in; if she can't be fetched it opens on an empty cupboard)
       if (visiting && !tellerDoor.open && (teller.here || teller.failed)) {
         // (nothing left hanging open in the way)

@@ -732,7 +732,7 @@ def lamp(name, at, colour, watts, size):
     ob.location = at
     scene.collection.objects.link(ob)
 lamp("CandleLight", FLAME + Vector((0.004, -0.004, 0.022)), "#ffb765", 1.05, 0.022)
-lamp("BallLight", BALL + Vector((0, 0.0, 0.05)), "#8f7dff", 0.11, 0.05)
+lamp("BallLight", BALL + Vector((0, -0.03, 0.115)), "#8f7dff", 0.12, 0.05)
 lamp("Platform", (0.1, -0.35, 0.5), "#ffcf96", 0.6, 0.1)  # (what comes in at the open door)
 world = bpy.data.worlds.new("Dark")
 world.use_nodes = True
