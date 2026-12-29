@@ -33,6 +33,12 @@ fields, a moon, an empty train passing now and then.
 Four views on every screen: front (board), right (pigeonholes, counter), back (tracks), left (platform end,
 lockers, arcade). Swipe to turn (desktop: side arrows); tap an object to walk to it.
 
+The flyer stand has two cupboards. The left one is a small carved tiki door with light leaking round it: tapped, it swings
+open, the camera goes into the light and the page goes dark, then on to `/tiki-bar` (`buildTikiDoor` and `goThrough` in
+`StationScene.tsx`, `goToTikiBar` in `page.tsx`; the Station directory has a button for it). Coming back, by that page's
+arrow or the browser's, is to the flyer stand (`?at=events`), without the train. The right one has a plain door, and
+behind it a brain in a jar and a pair of red eyes. The drawers over them pull out.
+
 Small interactions: tap a ceiling lamp and it flickers; leaves, stubs and paper scraps are strewn fresh
 each visit and move when tapped or swept; at the arcade, the little terminal answers taps, holding the wire
 vent shows NO SIGNAL bars, shaking the phone rocks the machine, drops dust and crashes it.

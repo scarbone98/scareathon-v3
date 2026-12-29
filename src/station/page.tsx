@@ -1,7 +1,7 @@
 import ComplianceNotices from "./things/ComplianceNotices";
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MouseEvent as ReactMouseEvent, ReactNode } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import AnimatedPage from "../components/AnimatedPage";
 import LoadingSpinner from "../components/LoadingSpinner";
@@ -13,7 +13,7 @@ import { markPlayed, SHELF_EVENT, watchGameUpdates } from "../pages/Arcade/news"
 import { createArcadeGames, CRYPTLINS_URL, normalizeMachineName, pickShuffleGame, POCKET_AQUARIUM_URL, TICKETS_EVENT, useIsMobileArcade, type MachineData } from "../pages/Arcade/games";
 import { eventState, standingsLabels, useDailyRune, useScareboard, useSession, useSummary, useTodayMovie, useLooks } from "./data.ts";
 import { SEASON_EVENTS } from "../seasonEvents";
-import { FOLD, HEADINGS, isHeading, isPetStop, isStopId, STOPS, STOP_IDS, VIEWS, type GoTo, type Heading, type StopId } from "./stops.ts";
+import { FOLD, HEADINGS, isHeading, isPetStop, isStopId, STOPS, STOP_IDS, TIKI_DOOR_MS, VIEWS, type GoTo, type Heading, type StopId } from "./stops.ts";
 import { PinnedPaper, useBoardPapers, type Paper } from "./board/BoardPapers.tsx";
 import { FlyerFace, PosterSheet, useEventThings } from "./things/EventThings.tsx";
 import DepartureBoard from "./things/DepartureBoard.tsx";
@@ -188,6 +188,22 @@ export default function StationPage() {
     select(id, contents);
     if (accessible && !sceneFailed && (id === "arcade" || id === "capsule" || id === "bench")) { setDirectoryOpen(false); skipRef.current?.focus(); }
   };
+  // Through the little door under the flyers to the Tiki Bar, which is a page of its own: the scene
+  // walks into it (StationScene's goThrough) as this goes dark. Coming back is to the flyers, not
+  // in by train again: that's where the page left behind is put before going
+  const navigate = useNavigate();
+  const [toTikiBar, setToTikiBar] = useState(false);
+  const goToTikiBar = useCallback(() => {
+    navigate("/station?at=events", { replace: true });
+    navigate("/tiki-bar", { state: { fromStation: true } });
+  }, [navigate]);
+  useEffect(() => {
+    if (!toTikiBar) return;
+    void import("../pages/TikiBar/page"); // (on its way meanwhile)
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const there = window.setTimeout(goToTikiBar, reduced ? 350 : TIKI_DOOR_MS);
+    return () => window.clearTimeout(there);
+  }, [toTikiBar, goToTikiBar]);
   // Counting on from the last turn asked for, so quick presses aren't lost
   const aimed = useRef(heading);
   const settled = useRef(heading);
@@ -381,6 +397,10 @@ export default function StationPage() {
   // A tap on a thing in the scene: a paper, look closer at it; otherwise on phones, hold it
   // in the card, and on wide screens (where the HTML isn't drawn, or for the poster), pick it up
   const onPart = (part: string) => {
+    if (part === "tikibar") {
+      setToTikiBar(true);
+      return;
+    }
     // The radio on the bench: up close to it (its keys and screen are its own: StationScene)
     // The champion's plaque beside the scoreboard: up close to it
     if (part === "champion") {
@@ -648,7 +668,7 @@ export default function StationPage() {
   // Keyboard: arrows turn, Up or Enter walks to what's ahead, Down or Esc steps back; at a
   // paper, the arrows move across and down the board
   const keys = useRef({ at, heading, select, turn, stepBack, zoom, setZoom: zoomTo, busy: false });
-  keys.current = { at, heading, select, turn, stepBack, zoom, setZoom: zoomTo, busy: Boolean(playing || held || directoryOpen || sceneFailed || directoryPaper || petVisible) };
+  keys.current = { at, heading, select, turn, stepBack, zoom, setZoom: zoomTo, busy: Boolean(playing || held || toTikiBar || directoryOpen || sceneFailed || directoryPaper || petVisible) };
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
@@ -733,6 +753,7 @@ export default function StationPage() {
         {STOP_IDS.map(id => <button type="button" key={id} className={plateButton} onClick={() => directoryStop(id)}>{id === "mail" ? "Inbox (pigeonholes)" : id === "lockers" ? "Lockers (left luggage)" : id === "events" ? "Flyers" : STOPS[id].label}</button>)}
         <button type="button" className={plateButton} onClick={() => directoryStop("mail", "register")}>Settings</button>
         <button type="button" className={plateButton} onClick={() => directoryStop("events", "calendar")}>Calendar</button>
+        <button type="button" className={plateButton} onClick={goToTikiBar}>Tiki Bar</button>
       </div>
       {!sceneFailed && <button type="button" className={plateButton} onClick={() => { setDirectoryOpen(false); skipRef.current?.focus(); }}>Return to the scene</button>}
       <section className="mt-5 space-y-3" aria-label="Object contents">
@@ -907,6 +928,9 @@ export default function StationPage() {
 
         {directory}
 
+        {/* Going through the Tiki Bar's door */}
+        {toTikiBar && <div className="station-into-tiki absolute inset-0 z-40 bg-black" aria-hidden />}
+
         <StationPlay machine={playing} onClose={stopPlaying} onLeaderboard={() => playing && setHeld({ kind: "departures", game: playing.name })} onSignIn={() => { stopPlaying(); select("tickets"); }} />
         {transition && (
           <CrtTransition
@@ -923,6 +947,8 @@ export default function StationPage() {
           /* Down the trap door with the scene held still: its last picture of the shaft keeps coming, by itself */
           @keyframes station-sink { from { transform: none } to { transform: scale(3.2) } }
           .station-sinking { animation: station-sink 3.4s cubic-bezier(0.3, 0, 0.7, 0.6) both; will-change: transform }
+          @keyframes station-dark { from { opacity: 0 } to { opacity: 1 } }
+          .station-into-tiki { animation: station-dark 0.45s ease-in 0.8s both }
           .station-arrive { animation: station-arrive 0.45s ease-out both }
           @keyframes station-card-up { from { transform: translateY(100%) } to { transform: none } }
           .station-card { animation: station-card-up 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both }
@@ -934,7 +960,7 @@ export default function StationPage() {
           @media (min-width: 768px) { .station-sheet { animation-name: station-sheet-lift; animation-duration: 0.28s } }
           @keyframes station-sheet-down { from { transform: translateY(-100%) } to { transform: none } }
           .station-sheet.station-sheet-down { animation: station-sheet-down 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both }
-          @media (prefers-reduced-motion: reduce) { .station-sinking, .station-arrive, .station-sheet, .station-sheet.station-sheet-down, .station-card, .station-card-body { animation: none } }
+          @media (prefers-reduced-motion: reduce) { .station-into-tiki { animation-duration: 0.3s; animation-delay: 0s } .station-sinking, .station-arrive, .station-sheet, .station-sheet.station-sheet-down, .station-card, .station-card-body { animation: none } }
         `}</style>
       </div>
     </AnimatedPage>
