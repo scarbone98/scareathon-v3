@@ -3,7 +3,10 @@ import {
   AnimationMixer,
   type AnimationAction,
   type Bone,
-  type CanvasTexture,
+  BufferAttribute,
+  BufferGeometry,
+  CanvasTexture,
+  Color,
   Euler,
   Group,
   LoopOnce,
@@ -13,28 +16,38 @@ import {
   type Object3D,
   type PerspectiveCamera,
   PlaneGeometry,
+  Points,
+  PointsMaterial,
   Quaternion,
   ShaderMaterial,
+  type Texture,
   Vector3,
 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { teller, type Spot, type TellerPhase } from "./signal.ts";
+import { teller, TELLER_MS, type TellerPhase } from "./signal.ts";
 
 // The fortune teller in the flyer stand's right-hand cupboard: she, her table, her ball and her
 // candle (art/station/build_teller.py -> public/models/FortuneTeller.glb). Fetched the first
-// time you come up to the stand, so the station opens no slower for her. The candle's light is
-// baked into her picture and the parlour's, and they're drawn unlit: a lamp of her own would
-// have every lit thing in the station compiled again. Code does only what's live: the mist in
-// the ball, the flame, and her looking round at you.
+// time you come up to the stand, so the station opens no slower for her. The light's baked, the
+// candle's into one picture and the ball's into another, and they're drawn unlit: a lamp of her own
+// would have every lit thing in the station compiled again. Her moves, hand signs and all, are clips
+// keyed in Blender; code does only what's live: how far the charge has got, the mist, the flame, the
+// two lights' strengths, the motes, and her looking round at you.
 
 const MODEL = "/models/FortuneTeller.glb";
-const BALL_R = 0.046; // (as in build_teller.py)
+const BALL_R = 0.054; // (as in build_teller.py)
+const BALL_Z = 0.193;
+const BALL_Y = 0.108;
+
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+// (as far as a thing moving at `rate` gets in dt, however long the frame)
+const toward = (from: number, to: number, rate: number, dt: number) => from + (to - from) * (1 - Math.exp(-rate * dt));
 
 // The mist: dark glass with something turning in it. `stir` 0 to 1 is how hard it's going round,
-// `clear` opens the middle for the answer
+// `clear` opens the middle for the words, `burn` is how bright its edge is, `flash` whitens the lot
 const ballMaterial = () =>
   new ShaderMaterial({
-    uniforms: { time: { value: 0 }, stir: { value: 0 }, clear: { value: 0 } },
+    uniforms: { time: { value: 0 }, stir: { value: 0 }, clear: { value: 0 }, burn: { value: 0 }, flash: { value: 0 } },
     vertexShader: `
       varying vec3 vOut; varying vec3 vView;
       void main() {
@@ -45,7 +58,7 @@ const ballMaterial = () =>
       }`,
     fragmentShader: `
       varying vec3 vOut; varying vec3 vView;
-      uniform float time; uniform float stir; uniform float clear;
+      uniform float time; uniform float stir; uniform float clear; uniform float burn; uniform float flash;
       float hash(vec2 p) { p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
       float noise(vec2 p) {
         vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -54,26 +67,70 @@ const ballMaterial = () =>
       float mist(vec2 p) { return noise(p) * 0.55 + noise(p * 2.1 + 7.0) * 0.3 + noise(p * 4.3 + 3.0) * 0.15; }
       void main() {
         vec3 n = normalize(vOut);
-        float face = clamp(dot(n, normalize(vView)), 0.0, 1.0);
+        vec3 v = normalize(vView);
+        float face = clamp(dot(n, v), 0.0, 1.0);
         float r = sqrt(max(0.0, 1.0 - face * face));
-        vec2 q = normalize(n.xy + 1e-5) * r;
+        vec2 q = (n - v * face).xy; // (round the middle of it as you see it)
         // (wound tighter towards the middle, like water going down a drain)
         float turn = mod(time, 6.2831853) + (1.0 - r) * (1.2 + stir * 3.6);
         q = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * q;
         float m = mist(q * 2.6 + vec2(0.0, mod(time * 0.25, 60.0)));
         float arms = 0.5 + 0.5 * sin(atan(q.y, q.x) * 2.0 + m * 5.0);
-        float glow = smoothstep(0.32, 0.85, m * 0.75 + arms * 0.3) * (0.2 + 0.93 * stir);
-        glow *= 1.0 - clear * 0.8 * (1.0 - smoothstep(0.45, 0.95, r));
-        vec3 colour = vec3(0.012, 0.009, 0.045) + mix(vec3(0.10, 0.07, 0.42), vec3(0.42, 0.75, 0.85), m * m * 1.4) * glow;
-        colour += vec3(0.30, 0.22, 0.75) * pow(1.0 - face, 2.6) * (0.35 + stir * 0.6); // its edge
+        float glow = smoothstep(0.30, 0.85, m * 0.75 + arms * 0.3) * (0.42 + 1.05 * stir);
+        glow *= 1.0 - clear * 0.88 * (1.0 - smoothstep(0.72, 1.0, r));
+        vec3 colour = vec3(0.022, 0.012, 0.075) + mix(vec3(0.24, 0.10, 0.72), vec3(0.52, 0.72, 1.0), m * m * 1.4) * glow;
+        colour += vec3(1.0, 0.45, 0.75) * smoothstep(0.55, 0.9, m) * glow * 0.35; // a blush in the thick of it
+        colour += vec3(0.42, 0.30, 1.0) * pow(1.0 - face, 2.4) * (0.45 + burn); // its edge
+        colour += vec3(0.75, 0.70, 1.0) * exp(-r * r * 5.0) * stir * stir * 0.7 * (1.0 - clear); // its heart
         // (the candle, caught on the glass, and a smaller one through the back of it)
-        float spark = pow(max(0.0, dot(n, normalize(vec3(-0.62, 0.34, 0.71)))), 90.0);
-        float back = pow(max(0.0, dot(n, normalize(vec3(0.55, -0.42, 0.72)))), 60.0);
-        colour += vec3(1.0, 0.72, 0.36) * (spark * 1.1 + back * 0.22);
-        gl_FragColor = vec4(colour, 1.0);
+        float spark = pow(max(0.0, dot(n, normalize(vec3(0.60, 0.42, 0.68)))), 90.0);
+        float back = pow(max(0.0, dot(n, normalize(vec3(-0.55, -0.42, 0.72)))), 60.0);
+        colour += vec3(1.0, 0.76, 0.42) * (spark * 1.0 + back * 0.2) * (1.0 - clear * 0.5);
+        gl_FragColor = vec4(mix(colour, vec3(1.0, 0.97, 1.0), flash), 1.0);
         #include <colorspace_fragment>
       }`,
   });
+
+const picture = (size: number, draw: (ctx: CanvasRenderingContext2D, size: number) => void) => {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  draw(canvas.getContext("2d")!, size);
+  return new CanvasTexture(canvas);
+};
+// A mote: a small star with a soft middle
+const moteTexture = () =>
+  picture(64, (ctx, s) => {
+    const c = s / 2;
+    const soft = ctx.createRadialGradient(c, c, 0, c, c, c * 0.6);
+    soft.addColorStop(0, "rgba(255,255,255,1)");
+    soft.addColorStop(0.3, "rgba(200,190,255,0.5)");
+    soft.addColorStop(1, "rgba(150,130,255,0)");
+    ctx.fillStyle = soft;
+    ctx.fillRect(0, 0, s, s);
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    for (let i = 0; i < 8; i += 1) {
+      const a = (i / 8) * Math.PI * 2;
+      const r = i % 2 ? c * 0.16 : c * 0.95;
+      ctx.lineTo(c + Math.sin(a) * r, c - Math.cos(a) * r);
+    }
+    ctx.fill();
+  });
+// The ring of light that goes out from the ball
+const ringTexture = () =>
+  picture(256, (ctx, s) => {
+    const c = s / 2;
+    const g = ctx.createRadialGradient(c, c, c * 0.6, c, c, c);
+    g.addColorStop(0, "rgba(140,110,255,0)");
+    g.addColorStop(0.7, "rgba(190,175,255,0.55)");
+    g.addColorStop(0.84, "rgba(255,255,255,1)");
+    g.addColorStop(1, "rgba(160,140,255,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, s, s);
+  });
+
+const MOTES = 72;
+const MIDDLE = new Vector3(0, BALL_Z, -BALL_Y);
 
 // `glow`: the station's soft round light. `compile`: gets a thing's shaders ready before it's
 // shown. The group stands at the middle of the cupboard's floor, at its front
@@ -92,19 +149,89 @@ export function buildTeller(glow: CanvasTexture, compile: (thing: Object3D) => P
   const mist = ballMaterial();
   const bones = new Map<string, Object3D>();
   const lit: MeshBasicMaterial[] = []; // what the candle lights
+  const charged: Texture[] = []; // ...and what the ball does, a picture to each
+  const ballLight = { value: 0 }; // how strongly
+  const eyeLight = new MeshBasicMaterial({ color: "#c9f4ff", fog: false });
+  const gauze = new MeshBasicMaterial({ color: "#8a78a8", transparent: true, depthWrite: false, fog: false });
   // (soft lights, over whatever they reach into: the table, or her brow, would cut an edge in one)
-  const light = (size: number, color: string, opacity: number) => {
-    const mesh = new Mesh(new PlaneGeometry(size, size), new MeshBasicMaterial({ map: glow, color, transparent: true, opacity, blending: AdditiveBlending, depthWrite: false, depthTest: false, fog: false }));
+  const light = (size: number, color: string, opacity: number, order: number, map: Texture = glow) => {
+    const mesh = new Mesh(new PlaneGeometry(size, size), new MeshBasicMaterial({ map, color, transparent: true, opacity, blending: AdditiveBlending, depthWrite: false, depthTest: false, fog: false }));
     mesh.raycast = untouched;
+    mesh.renderOrder = order;
     return mesh;
   };
-  const halo = light(0.3, "#ff9a40", 0.36);
+  const strength = (mesh: Mesh, opacity: number) => {
+    (mesh.material as MeshBasicMaterial).opacity = opacity;
+    mesh.visible = opacity > 0.004;
+  };
+  const halo = light(0.32, "#ff9a40", 0.36, 1);
+  const aura = light(0.5, "#8a6cff", 0, 4); // round the ball
+  const ring = light(1, "#cfc4ff", 0, 5, ringTexture());
   const eyes: { bone: Object3D; shine: Mesh }[] = [];
+
+  // The motes: one pool, drawn in to the ball while it's charging and thrown out when it lets go
+  const motes = Array.from({ length: MOTES }, () => ({ at: new Vector3(), going: new Vector3(), age: 1, life: 1, inward: false }));
+  const dust = new BufferGeometry();
+  dust.setAttribute("position", new BufferAttribute(new Float32Array(MOTES * 3), 3));
+  dust.setAttribute("color", new BufferAttribute(new Float32Array(MOTES * 3), 3));
+  const cloud = new Points(dust, new PointsMaterial({ map: moteTexture(), size: 0.017, sizeAttenuation: true, vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false, depthTest: false, fog: false }));
+  cloud.frustumCulled = false;
+  cloud.renderOrder = 6;
+  cloud.raycast = untouched;
+  let nextMote = 0;
+  let owed = 0;
+  const mote = (inward: boolean) => {
+    const one = motes[nextMote];
+    nextMote = (nextMote + 1) % MOTES;
+    const a = Math.random() * Math.PI * 2;
+    one.inward = inward;
+    one.age = 0;
+    if (inward) {
+      const far = 0.11 + Math.random() * 0.09;
+      one.at.set(MIDDLE.x + Math.cos(a) * far, Math.max(0.13, MIDDLE.y + Math.sin(a) * far), MIDDLE.z + 0.02 + Math.random() * 0.05);
+      one.life = 0.55 + Math.random() * 0.35;
+      one.going.copy(one.at); // (where it set out from)
+    } else {
+      const speed = 0.16 + Math.random() * 0.34;
+      one.going.set(Math.cos(a) * speed, Math.sin(a) * speed + 0.07, 0.02 + Math.random() * 0.10);
+      one.at.set(MIDDLE.x + Math.cos(a) * BALL_R * 0.8, MIDDLE.y + Math.sin(a) * BALL_R * 0.8, MIDDLE.z + 0.045);
+      one.life = 0.7 + Math.random() * 0.7;
+    }
+  };
+  const moteColour = new Color();
+  const moveMotes = (dt: number) => {
+    const position = dust.getAttribute("position") as BufferAttribute;
+    const colour = dust.getAttribute("color") as BufferAttribute;
+    let any = false;
+    motes.forEach((one, i) => {
+      if (one.age < one.life) one.age += dt;
+      const k = clamp01(one.age / one.life);
+      if (k < 1) any = true;
+      if (one.inward) {
+        // (round as it goes in, and quicker the nearer it gets)
+        const e = k * k;
+        const a = e * 1.5;
+        const [dx, dy] = [(one.going.x - MIDDLE.x) * (1 - e), (one.going.y - MIDDLE.y) * (1 - e)];
+        one.at.set(MIDDLE.x + dx * Math.cos(a) - dy * Math.sin(a), MIDDLE.y + dx * Math.sin(a) + dy * Math.cos(a), one.going.z);
+        moteColour.setRGB(0.75, 0.72, 1).multiplyScalar(k < 1 ? Math.sin(Math.min(1, k * 1.15) * Math.PI) : 0);
+      } else {
+        one.going.multiplyScalar(Math.exp(-2.2 * dt));
+        one.going.y -= 0.12 * dt;
+        one.at.addScaledVector(one.going, dt);
+        moteColour.setRGB(1, i % 3 ? 0.9 : 0.72, i % 3 ? 1 : 0.6).multiplyScalar(k < 1 ? (1 - k) ** 1.3 : 0);
+      }
+      position.setXYZ(i, one.at.x, one.at.y, one.at.z);
+      colour.setXYZ(i, moteColour.r, moteColour.g, moteColour.b);
+    });
+    cloud.visible = any;
+    if (any) position.needsUpdate = colour.needsUpdate = true;
+  };
 
   const play = (name: string, over = 0.35) => {
     const next = actions.get(name);
     if (!next || next === playing) return;
     next.reset().play();
+    next.paused = name === "Charge"; // (wound on by hand)
     if (playing && over > 0) next.crossFadeFrom(playing, over, false);
     else playing?.stop();
     playing = next;
@@ -117,39 +244,58 @@ export function buildTeller(glow: CanvasTexture, compile: (thing: Object3D) => P
     new GLTFLoader()
       .loadAsync(MODEL)
       .then(async (file) => {
-        const flameParts: Mesh[] = [];
+        const found = new Map<string, Mesh>();
         file.scene.traverse((child) => {
           child.raycast = untouched;
           if ((child as Bone).isBone) bones.set(child.name, child);
           const mesh = child as Mesh;
           if (!mesh.isMesh) return;
           mesh.frustumCulled = false;
-          if (mesh.name === "Ball") {
-            ball = mesh;
-            mesh.material = mist;
-          } else if (mesh.name === "Flame") {
-            flameParts.push(mesh);
-            mesh.material = new MeshBasicMaterial({ color: "#ffd98a", fog: false });
-          } else {
-            const material = new MeshBasicMaterial({ map: (mesh.material as MeshStandardMaterial).map, fog: false });
-            mesh.material = material;
-            lit.push(material);
-          }
+          found.set(mesh.name, mesh);
         });
-        flame = flameParts[0] ?? null;
-        if (!ball || !flame || !["head", "eye_L", "eye_R", "paper"].every((name) => bones.has(name))) throw new Error("part of her is missing");
-        halo.position.y = 0.012;
+        const [eyeMesh, veil] = [found.get("Eyes"), found.get("Veil")];
+        ball = found.get("Ball") ?? null;
+        flame = found.get("Flame") ?? null;
+        if (!ball || !flame || !eyeMesh || !veil || !["head", "eye_L", "eye_R"].every((name) => bones.has(name))) throw new Error("part of her is missing");
+        ball.material = mist;
+        flame.material = new MeshBasicMaterial({ color: "#ffe09a", fog: false });
+        eyeMesh.material = eyeLight;
+        // (her veil's picture is how thick it is. It goes on after everything solid, and after the
+        // glow of her eyes, so it's always over them; and the ball, in front, still hides it)
+        gauze.alphaMap = (veil.material as MeshStandardMaterial).map;
+        veil.material = gauze;
+        veil.renderOrder = 3;
+        ["Parlour", "Teller"].forEach((name) => {
+          const mesh = found.get(name)!;
+          const { map, emissiveMap } = mesh.material as MeshStandardMaterial;
+          const material = new MeshBasicMaterial({ map, fog: false });
+          if (emissiveMap) charged.push(emissiveMap);
+          material.onBeforeCompile = (shader) => {
+            shader.uniforms.charged = { value: emissiveMap };
+            shader.uniforms.ballLight = ballLight;
+            shader.fragmentShader = shader.fragmentShader
+              .replace("void main() {", "uniform sampler2D charged; uniform float ballLight;\nvoid main() {")
+              .replace("#include <map_fragment>", "#include <map_fragment>\n  diffuseColor.rgb += texture2D(charged, vMapUv).rgb * ballLight;");
+          };
+          material.customProgramCacheKey = () => "fortune-charged";
+          mesh.material = material;
+          lit.push(material);
+        });
+        halo.position.y = 0.014;
         flame.add(halo);
+        [aura, ring].forEach((mesh) => mesh.position.copy(MIDDLE));
+        aura.position.z += 0.03;
+        ring.position.z += 0.05;
+        group.add(aura, ring, cloud);
         ["eye_L", "eye_R"].forEach((name) => {
-          const shine = light(0.055, "#b8ff50", 0.25);
-          shine.renderOrder = 2;
+          const shine = light(0.13, "#6fb4ff", 0.3, 2);
           group.add(shine);
           eyes.push({ bone: bones.get(name)!, shine });
         });
         mixer = new AnimationMixer(file.scene);
         file.animations.forEach((clip) => {
           const action = mixer!.clipAction(clip);
-          if (clip.name === "Wake" || clip.name === "Slide") {
+          if (["Wake", "Charge", "Release"].includes(clip.name)) {
             action.setLoop(LoopOnce, 1);
             action.clampWhenFinished = true;
           }
@@ -168,115 +314,200 @@ export function buildTeller(glow: CanvasTexture, compile: (thing: Object3D) => P
       });
   };
 
-  const point = new Vector3();
-  const edge = new Vector3();
-  // Where a thing `size` across, there, is on the page
-  const spot = (at: Vector3, size: number, camera: PerspectiveCamera, width: number, height: number): Spot => {
-    edge.setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar(size).add(at).project(camera);
-    at.project(camera);
-    const x = ((at.x + 1) / 2) * width;
-    return { x, y: ((1 - at.y) / 2) * height, r: Math.abs(((edge.x + 1) / 2) * width - x) };
-  };
-
   let shown: TellerPhase = "shut";
   let last = 0;
   let spin = 0;
+  let near = 0; // how far in to the ball the camera is, 0 to 1
+  const point = new Vector3();
   const nod = new Quaternion();
   const tilt = new Euler();
   const looking = { yaw: 0, pitch: 0 };
+  const tellingFor = () => (performance.now() - teller.since) / 1000;
   // Each frame. `ajar`: how far open the door is. `lean`: how far the pointer is off the middle
   const update = (t: number, reduced: boolean, ajar: number, lean: { yaw: number; pitch: number }, camera: PerspectiveCamera, width: number, height: number) => {
     const dt = Math.min(Math.max(t - last, 0), 0.1);
     last = t;
     group.visible = teller.here && ajar > 0;
     if (!group.visible || !mixer || !ball || !flame) {
-      teller.ball = teller.card = null;
+      teller.ball = null;
+      teller.charge = 0;
       return;
     }
+
+    // The charge winds up while the ball's held, and runs down again if it's let go of
+    if (teller.phase === "charging") {
+      teller.charge = Math.min(1, teller.charge + (dt * 1000) / TELLER_MS.charge);
+      if (teller.charge >= 1) {
+        teller.set("brimming");
+        teller.onFull?.();
+      }
+    } else if (teller.phase !== "brimming") teller.charge = Math.max(0, teller.charge - dt / (teller.phase === "telling" ? 0.25 : 0.9));
     const phase = teller.phase;
+    const c = teller.charge;
+    const since = phase === "telling" ? tellingFor() : 99; // (since it let go)
+
     if (phase !== shown) {
       if (phase === "shut") play("Sleep", 0.3);
       else if (phase === "waking") play("Wake", 0.15);
-      else if (phase === "ready") play("Idle", 0.45);
-      else if (phase === "gazing") play("Gaze", 0.6);
-      else if (phase === "dealing") play("Slide", 0.4);
+      else if (phase === "ready") play("Idle", 0.55);
+      else if (phase === "charging") play("Charge", 0.2);
+      else if (phase === "telling") {
+        play("Release", 0.05);
+        if (!reduced) for (let i = 0; i < 46; i += 1) mote(false);
+      }
       shown = phase;
     }
+    if (phase === "telling" && since > 1.4) play("Tell", 0.3);
+    const charging = actions.get("Charge");
+    if (charging && playing === charging) charging.time = c * charging.getClip().duration;
     if (reduced && playing) {
-      // (she takes up each pose, and keeps still in it)
-      actions.forEach((action) => action !== playing && action.stop());
-      const clip = playing.getClip();
-      playing.stopFading().setEffectiveWeight(1);
-      playing.time = clip.name === "Wake" || clip.name === "Slide" ? clip.duration : 0;
+      // (she takes up each pose, and keeps still in it; while it's charging, how she sits)
+      const still = playing === charging ? actions.get("Idle")! : playing;
+      actions.forEach((action) => action !== still && action.stop());
+      if (!still.isRunning()) still.play();
+      const clip = still.getClip();
+      still.stopFading().setEffectiveWeight(1);
+      still.time = ["Wake", "Release"].includes(clip.name) ? clip.duration - 0.001 : 0;
       mixer.update(0);
     } else mixer.update(dt);
-    // Her fortune's on the table only while she's dealing it: after that it's in your hand
-    const paper = bones.get("paper")!;
-    if (phase !== "dealing") paper.scale.setScalar(0.0001);
 
     // She looks at whatever's moving, or whoever's in front of her
-    const attentive = phase === "ready" || phase === "served" || phase === "dealing";
     const ease = Math.min(1, dt * 4);
-    looking.yaw += ((attentive ? lean.yaw * -5.5 : 0) - looking.yaw) * ease;
-    looking.pitch += ((attentive ? lean.pitch * -4 : 0) - looking.pitch) * ease;
-    bones.get("head")!.quaternion.premultiply(nod.setFromEuler(tilt.set(looking.pitch, looking.yaw, 0)));
+    looking.yaw += ((phase === "ready" ? lean.yaw * -4.5 : 0) - looking.yaw) * ease;
+    looking.pitch += ((phase === "ready" ? lean.pitch * -3 : 0) - looking.pitch) * ease;
+    // (and as it charges, a tremble)
+    const shaking = reduced ? 0 : c * c * 0.008;
+    bones.get("head")!.quaternion.premultiply(nod.setFromEuler(tilt.set(looking.pitch + Math.sin(t * 61) * shaking, looking.yaw, Math.sin(t * 47) * shaking)));
 
-    // The candle: lazy, and guttering while the ball's turning
+    // The flash: one soft pulse, up in a moment and gone in half a second (none, if nothing's to move)
+    const flash = reduced || since > 2 ? 0 : clamp01(since / 0.05) * Math.exp(-Math.max(0, since - 0.05) * 6);
+    // (the words are read by what's left of the ball's light)
+    const told = phase === "telling" ? clamp01(since / 0.6) : 0;
+
+    // The candle: lazy; drawn in to the ball and guttering as it fills; all but out when it goes; and back
+    const blown = reduced ? 1 : phase === "telling" ? clamp01((since - 0.55) / 0.9) : 1;
     const breath = reduced ? 0 : Math.sin(t * 7.3) * 0.3 + Math.sin(t * 11.9 + 1) * 0.25 + Math.sin(t * 2.1) * 0.45;
-    const gust = !reduced && phase === "gazing" ? 0.5 + 0.5 * Math.sin(t * 9) : 0;
-    const bright = 1 + breath * 0.045 - gust * 0.14;
-    lit.forEach((material) => material.color.setScalar(bright));
-    flame.scale.set(1 - breath * 0.06, 1 + breath * 0.12 - gust * 0.3, 1);
-    flame.rotation.z = reduced ? 0 : Math.sin(t * 1.7) * 0.05 + gust * 0.25;
-    (halo.material as MeshBasicMaterial).opacity = 0.36 * bright;
+    const gutter = reduced ? 0 : c * (0.5 + 0.5 * Math.sin(t * 13) * Math.sin(t * 7.7));
+    const wick = (0.12 + 0.88 * blown) * (1 - gutter * 0.4);
+    flame.scale.set((1 - breath * 0.06) * (0.5 + 0.5 * wick), Math.max(0.1, (1 + breath * 0.12) * wick), 1);
+    flame.rotation.z = reduced ? 0 : Math.sin(t * 1.7) * 0.05 + c * 0.75 + gutter * 0.2;
+    strength(halo, 0.36 * (1 + breath * 0.05) * wick);
+    // The room goes dim round the ball as it fills, and stays a little dim while it's read
+    const room = 1.16 * (1 + breath * 0.04) * (0.35 + 0.65 * wick) * (1 - 0.5 * c) * (1 - 0.22 * told);
+    lit.forEach((material) => material.color.setScalar(room));
+    ballLight.value = 0.05 + 1.05 * c ** 1.6 * (reduced ? 0.6 : 1) + 1.5 * flash + 0.28 * told * (1 - 0.5 * flash);
+    strength(aura, 0.10 + 0.42 * c + 0.55 * flash + 0.12 * told);
+    aura.scale.setScalar(0.62 + 0.4 * c + 1.5 * flash);
+    const out = reduced ? 1 : clamp01(since / 0.6);
+    strength(ring, out < 1 ? (1 - out) ** 1.5 : 0);
+    ring.scale.setScalar(0.08 + 0.85 * (1 - (1 - out) ** 2.2));
+
+    // Her eyes, brighter with it; and her veil catches the light
+    const bright = 0.9 + 0.35 * c + 0.4 * flash;
+    eyeLight.color.setRGB(0.62 * bright, 0.93 * bright, Math.max(1, bright));
+    gauze.color.setRGB(0.25 + 0.16 * c + 0.4 * flash, 0.19 + 0.12 * c + 0.36 * flash, 0.38 + 0.34 * c + 0.5 * flash);
+
+    // The motes
+    if (!reduced && phase === "charging" && c > 0.06) {
+      owed += dt * (8 + 44 * c);
+      for (; owed >= 1; owed -= 1) mote(true);
+    }
+    moveMotes(dt);
 
     // The mist
-    const { stir, clear, time } = mist.uniforms;
-    const stirred = phase === "gazing" ? 1 : phase === "telling" ? 0.8 : 0;
-    stir.value += (stirred - stir.value) * Math.min(1, dt * (stirred ? 2.6 : 1.6));
-    clear.value += ((phase === "telling" ? 1 : 0) - clear.value) * Math.min(1, dt * 5);
-    if (!reduced) spin += dt * (0.22 + stir.value * (phase === "telling" ? 0.9 : 3.2));
-    time.value = spin;
+    const u = mist.uniforms;
+    const stirred = Math.max(c, phase === "telling" ? 0.3 : 0);
+    u.stir.value = stirred > u.stir.value ? stirred : toward(u.stir.value, stirred, 2.4, dt);
+    u.clear.value = toward(u.clear.value, phase === "telling" && since > 0.12 ? 1 : 0, 7, dt);
+    u.burn.value = toward(u.burn.value, phase === "telling" ? 0.2 + teller.sure * 1.3 : c * 0.9, 6, dt);
+    u.flash.value = Math.max(flash * 0.95, c > 0.9 && !reduced ? (c - 0.9) * 3.5 : 0);
+    if (!reduced) spin += dt * (0.25 + 6.5 * c * c + (phase === "telling" ? 0.35 : 0));
+    u.time.value = spin;
 
     group.updateWorldMatrix(true, true);
     eyes.forEach(({ bone, shine }) => {
       group.worldToLocal(bone.getWorldPosition(point));
-      shine.position.set(point.x, point.y, point.z + 0.008);
-      shine.scale.setScalar(Math.max(0.0001, Math.min(1, bone.scale.y)));
+      shine.position.set(point.x, point.y, point.z + 0.006);
+      strength(shine, 0.30 + 0.45 * c + 0.3 * flash);
+      shine.scale.setScalar(Math.max(0.0001, Math.min(1.25, bone.scale.y)) * (0.8 + 0.5 * c));
     });
     camera.updateMatrixWorld();
-    teller.ball = spot(ball.getWorldPosition(point), BALL_R, camera, width, height);
-    teller.card = spot(paper.getWorldPosition(point), 0.026, camera, width, height);
+    ball.getWorldPosition(point);
+    const away = point.distanceTo(camera.position);
+    const r = ((Math.tan(Math.asin(Math.min(0.99, BALL_R / away))) / Math.tan(((camera.fov * Math.PI) / 180) / 2)) * height) / 2;
+    point.project(camera);
+    teller.ball = { x: ((point.x + 1) / 2) * width, y: ((1 - point.y) / 2) * height, r };
   };
 
-  // Where to stand: `close`, over the ball; otherwise with the whole parlour in front of you
-  // (a phone holds it in the upper part of the screen, over the question)
-  const pose = (close: boolean, camera: PerspectiveCamera) => {
+  // Where to stand: square on to her, level with her, as near as leaves her, and the whole of the
+  // ball, in the part of the page that's free. `near` 0: her and the ball; 1: right up to the ball,
+  // with her eyes over it. The picture's moved up the page by `shift` pixels, not by looking down
+  type Stand = { height: number; away: number; shift: number; r: number };
+  const stands = new Map<string, [Stand, Stand]>();
+  const standsFor = (camera: PerspectiveCamera, width: number, height: number) => {
+    const { top: from, bottom: to } = teller.room ?? { top: 0, bottom: height };
+    const key = [width, height, Math.round(from), Math.round(to), camera.fov].join();
+    const known = stands.get(key);
+    if (known) return known;
     const tall = Math.tan(((camera.fov * Math.PI) / 180) / 2);
-    const wide = tall * camera.aspect;
-    const phone = camera.aspect < 0.8;
-    const origin = group.getWorldPosition(new Vector3());
-    const down = close ? 0.16 : 0.2;
-    const [y, z] = close ? [0.226, -0.112] : [0.262, 0];
-    const away = close ? Math.max(0.082 / wide, (phone ? 0.1 : 0.128) / tall) : Math.max(0.232 / wide, 0.31 / tall);
-    // (how far above the middle of the screen it's held, in half-heights)
-    const lift = close ? (phone ? 0.14 : -0.2) : phone ? 0.19 : 0.1;
-    return {
-      x: origin.x,
-      y: origin.y + y + Math.sin(down) * away,
-      z: origin.z + z + Math.cos(down) * away,
-      yaw: 0,
-      pitch: -down - Math.atan(lift * tall),
+    const wide = (tall * width) / height;
+    const solve = (close: boolean): Stand => {
+      const top = from + 8;
+      const bottom = to - (close ? (teller.room ? 8 : 74) : teller.room ? 80 : 132); // (the slip, or the button, is under it)
+      const free = Math.max(bottom - top, 60) / (height / 2);
+      const eye = close ? 0.222 : 0.285;
+      const small = to - from < 520; // (a phone on its side: the ball matters more than her)
+      let best: Stand | null = null;
+      for (let away = 0; away < 2.5 && !best; away += 0.004) {
+        const d = BALL_Y + away;
+        if (d < BALL_R * 1.7) continue;
+        const half = Math.tan(Math.asin(BALL_R / d));
+        const above = close ? (small ? half / tall - (eye - BALL_Z) / d / tall : (0.418 - eye) / ((0.19 + away) * tall)) : (0.522 - eye) / ((0.25 + away) * tall);
+        const below = close ? ((eye - BALL_Z) / d + half * 1.03) / tall : (eye - 0.121) / ((0.07 + away) * tall);
+        const fits = above + below <= free && (close ? half / wide <= 0.93 : 0.15 / ((0.25 + away) * wide) <= 0.97 && 0.118 / ((0.1 + away) * wide) <= 1.12);
+        if (!fits) continue;
+        const middle = 1 - (top + bottom) / height;
+        best = { height: eye, away, shift: ((middle - (above - below) / 2) * height) / 2, r: ((half / tall) * height) / 2 };
+      }
+      return best ?? { height: eye, away: 0.5, shift: 0, r: 60 };
     };
+    const both: [Stand, Stand] = [solve(false), solve(true)];
+    stands.clear();
+    stands.set(key, both);
+    return both;
+  };
+  const pose = (camera: PerspectiveCamera, width: number, height: number) => {
+    const [far, close] = standsFor(camera, width, height);
+    teller.near = close.r;
+    const origin = group.getWorldPosition(new Vector3());
+    const mix = (a: number, b: number) => a + (b - a) * near;
+    return { x: origin.x, y: origin.y + mix(far.height, close.height), z: origin.z + mix(far.away, close.away), yaw: 0, pitch: 0, shift: mix(far.shift, close.shift) };
+  };
+  // (creeps in as the ball fills, and all the way once it's told)
+  const approach = (dt: number, reduced: boolean) => {
+    const want = teller.phase === "telling" ? 1 : reduced ? 0 : (teller.phase === "charging" || teller.phase === "brimming" || teller.phase === "ready") ? teller.charge ** 1.3 * 0.42 : 0;
+    near = reduced ? want : toward(near, want, teller.phase === "telling" ? 6.5 : 4, dt);
+    if (teller.phase === "shut") near = 0;
+  };
+  // (a tremble as it fills, and a kick when it goes: how far the camera's put out by them)
+  const jolt = (t: number, reduced: boolean) => {
+    if (reduced) return { x: 0, y: 0, z: 0 };
+    const c = teller.charge ** 2 * 0.0011;
+    const since = teller.phase === "telling" ? tellingFor() : 99;
+    const kick = since < 1.5 ? 0.02 * Math.exp(-since * 6) * Math.sin(Math.min(since * 16, Math.PI)) : 0;
+    return { x: Math.sin(t * 53) * c, y: Math.sin(t * 67 + 1) * c, z: kick };
   };
 
   // (the station's put away: whatever of her is still on its way isn't wanted)
   const dispose = () => {
     gone = true;
     teller.here = teller.failed = false;
-    teller.ball = teller.card = null;
+    teller.ball = null;
+    teller.charge = 0;
     teller.set("shut");
+    charged.forEach((texture) => texture.dispose());
+    gauze.alphaMap?.dispose();
   };
 
-  return { group, load, update, pose, dispose };
+  return { group, load, update, pose, approach, jolt, dispose };
 }

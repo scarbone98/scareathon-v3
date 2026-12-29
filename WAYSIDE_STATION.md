@@ -33,21 +33,31 @@ fields, a moon, an empty train passing now and then.
 Four views on every screen: front (board), right (pigeonholes, counter), back (tracks), left (platform end,
 lockers, arcade). Swipe to turn (desktop: side arrows); tap an object to walk to it.
 
-The flyer stand has two cupboards. The left one is a small door of woven rattan in lashed bamboo, warm light leaking round it: tapped, it swings
-open, the camera goes into the light and the page goes dark, then on to `/tiki-bar` (`buildTikiDoor` and `goThrough` in
-`StationScene.tsx`, `goToTikiBar` in `page.tsx`; the Station directory has a button for it). Coming back, by that page's
-arrow or the browser's, is to the flyer stand (`?at=events`), without the train. The drawers over them pull out.
+The flyer stand has two cupboards, their doors a matching pair in the stand's own wood with one plain thing carved on each
+(`buildCupboardDoor` in `StationScene.tsx`), and drawers over them that pull out. The left one, a tiki, is the way into the Tiki Bar:
+tapped, it swings open on warm light, the camera goes in and the page goes dark, then on to `/tiki-bar` (`buildTikiDoor` and
+`goThrough`, `goToTikiBar` in `page.tsx`; the Station directory has a button for it). Coming back, by that page's arrow or the
+browser's, is to the flyer stand (`?at=events`), without the train. The rattan door it had before is in `retired/rattanDoor.ts`.
 
-The right one has a plain door, and behind it a fortune teller the size of a doll, asleep at her table till it's opened
-(`?at=events&open=teller`; tapped from anywhere; a button in the Station directory). Write a question on the slip, or only
-think it, and hold a finger on her crystal ball (or shake the phone: a button asks iPhones for leave first). The answer comes up
-in the ball, then she slides it over, printed. Code is in `src/station/fortune/`: `reading.ts` tells what kind of question it is and
-answers it (yes/no/not yet with how sure she is, one of your options, a time, a drink from your Tiki Bar list, which is only
-read, or something general; plain dice, nothing sent or kept, and a question about self-harm gets a helpline instead);
-`FortuneTeller.tsx` is what's laid over the scene; `teller.ts` is she herself; `signal.ts` is the turn the two share. The model is
-`art/station/build_teller.py` -> `teller.blend` and `public/models/FortuneTeller.glb` (1.3 MB), fetched on coming up to the stand.
-Her light is baked and drawn unlit, because one more real lamp makes three.js compile every lit material in the station again.
-If she can't be fetched the cupboard opens empty. The brain in a jar she replaced is in `retired/brainJar.ts`.
+The right one, a crystal ball, opens on a fortune teller the size of a doll, asleep at her table till then
+(`?at=events&open=teller`; tapped from anywhere; a button in the Station directory). Her look is `art/station/teller_concept.jpg`:
+a violet hood, a beaded veil over nothing but dark and two tall eyes. The camera's square on to her and level.
+
+- **Asking**: write on the slip, or only think it, and hold a finger on the ball. (If nobody has for 4 s a hand points up at
+  the ball, once.) It charges for 3 s while she makes four hand signs; full, it lets go by itself, and what she says comes up in the
+  ball and stays till you ask again or leave. Lift your finger early and it runs down, with nothing said.
+- **Answers** (`reading.ts`): yes, no or not yet, and how sure she is (the ball's edge burns brighter), one of your options, a time, a
+  drink that's on the Tiki Bar (`/tiki-bar/drinks`), or something general. Plain dice; nothing sent or kept. A question that plainly
+  speaks of suicide or self-harm is caught before all of those and only ever gets a vague, kind line; talk of dying in general gets a fortune.
+- **Code** in `src/station/fortune/`: `FortuneTeller.tsx` is what's laid over the scene, `teller.ts` is she herself and where the camera
+  stands, `signal.ts` is the turn the two share. The scene winds the charge; the page decides the answer.
+- **Model**: `art/station/build_teller.py` -> `teller.blend` and `public/models/FortuneTeller.glb` (1.6 MB), fetched on coming up to the
+  stand. Her moves, signs and veil are clips keyed in Blender; Charge is played by how full the ball is. The light's baked into two pictures, the
+  candle's and the ball's, mixed as it charges, and drawn unlit: one more real lamp makes three.js compile every lit material in the station again.
+  If she can't be fetched the cupboard opens empty. The first one, with a face, is in `art/station/retired/`; the brain in a jar
+  that was there before her in `src/station/retired/brainJar.ts`.
+- **Drawing order**: solid things, the glow of her eyes, the veil (see-through, no depth), then the ball's glow and the motes. Glow planes
+  need `depthTest: false`, or whatever they reach into cuts an edge in them.
 
 Small interactions: tap a ceiling lamp and it flickers; leaves, stubs and paper scraps are strewn fresh
 each visit and move when tapped or swept; at the arcade, the little terminal answers taps, holding the wire

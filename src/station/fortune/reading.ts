@@ -1,21 +1,19 @@
 // What the fortune teller makes of a question. She works out what sort of question it is, and
 // answers that sort: yes, no or not yet; one of the things you're choosing between; a time; a
-// drink off your own Tiki Bar list; or, for anything else (and for a question only thought),
+// drink off the Tiki Bar; or, for anything else (and for a question only thought),
 // something more general. Every answer is an honest roll of the dice: the wording of the
 // question never leans on it. Nothing's sent anywhere and nothing's kept.
 
 export type Kind = "yesno" | "choice" | "when" | "drink" | "general" | "care";
 export type Reading = {
   kind: Kind;
-  ball: string; // what comes up in the ball: a word or two
-  title: string; // the same, as it's printed
-  line: string;
-  sure?: number; // 1 to 5, for a yes, a no or a not yet
-  sign: "yes" | "no" | "notyet" | "choice" | "when" | "drink" | "general";
+  title: string; // what comes up in the ball: a word or two
+  line: string; // and what she says of it, under it
+  sure?: number; // 1 to 5, for a yes, a no or a not yet: how brightly the ball burns
 };
 
-// The drinks she can choose from: your own list, or why there isn't one
-export type Bar = { state: "yours"; drinks: { name: string; rating: number }[] } | { state: "signedout" | "empty" | "shut" };
+// What's on the Tiki Bar (one bar, for everybody: src/pages/TikiBar/bar.ts), or null if she couldn't see
+export type Bar = { name: string; rating: number }[] | null;
 
 export type Dice = () => number; // 0 up to 1, as Math.random
 
@@ -37,9 +35,24 @@ function tidy(question: string) {
     .trim();
 }
 
-// Somebody in real trouble isn't told their fortune
-const IN_TROUBLE =
-  /\b(?:kill(?:ing)? (?:my ?self|me)|suicid\w*|end(?:ing)? (?:my (?:own )?life|it all)|take my (?:own )?life|(?:hurt|harm|cut)(?:ting|ing)? my ?self|self[- ]harm|(?:want|wish|better off|ready|going) (?:to (?:die|be dead)|i (?:was|were) dead|dead)|(?:should|shall|do) i (?:just )?(?:die|live)\b(?! (?:in|at|on|near|with|by|closer|together|alone|there|here|my|for|laughing|my hair)))/i;
+// Somebody asking about ending or hurting themselves. Only when they plainly say so: most talk of
+// dying is only talk, and gets a fortune like anything else
+const IN_TROUBLE = new RegExp(
+  [
+    /\b(?:kill|killing|end|ending|hurt|hurting|harm|harming|cut|cutting|hang|hanging|shoot|shooting|drown|drowning|starve|starving) my ?self\b(?! (?:off|some|a |an |short|from laughing|laughing|up a|down a))/,
+    /\b(?:suicide|suicidal|self[- ]?harm(?:ing)?)\b/,
+    /\b(?:end|ending|take|taking) my (?:own )?life\b/,
+    /\bend it all\b/,
+    /\b(?:want|wanna|wanted|wish(?:ed)?|ready|decided) (?:to )?(?:just )?(?:die|be dead)\b(?= *(?:$|[.?!,;]|now|today|tonight|soon|anymore|any more|and|but|or|because))/,
+    /\bwish(?:ed)? i (?:was|were) (?:dead|never born)\b/,
+    /\b(?:be |i'm |am i )?better off (?:dead|without me)\b/,
+    /\bnot (?:want|wanting) to (?:live|be alive|exist)\b|\bdon't (?:want|wanna) (?:to )?(?:live|be alive|be here|exist)(?: any ?more)?\s*(?:$|[.?!,;])/,
+    /\bshould i (?:just )?die\b(?= *(?:$|[.?!,;]|now|today|tonight|or))/,
+  ]
+    .map((each) => each.source)
+    .join("|"),
+  "i"
+);
 
 const DRINKING = /\b(?:drink|drinks|cocktail|cocktails|sip|tipple|nightcap|mai tai|tiki)\b/i;
 const drinkWanted = (q: string) =>
@@ -163,6 +176,13 @@ const GENERAL_ASKED = [
   ["The odd one", "It usually is."],
 ] as const;
 
+// (for somebody in trouble: no answer that could be taken for one, and somebody to turn to)
+const NOT_FOR_THE_BALL = [
+  ["The mist won't say", "Stay a while. Tell someone who loves you."],
+  ["All I see is you", "Don't sit with this one alone. Call somebody."],
+  ["It's too dark to read", "Stay here by the candle, and talk to someone."],
+] as const;
+
 // A time, in the shape it was asked for
 function whenever(q: string, dice: Dice, now: Date): [string, string] {
   const n = (from: number, to: number) => from + Math.floor(dice() * (to - from + 1));
@@ -198,32 +218,30 @@ function whenever(q: string, dice: Dice, now: Date): [string, string] {
   )();
 }
 
-// What everybody's Tiki Bar starts with, for those whose own list she can't see
+// What the Tiki Bar starts with, until anything's been changed there
 const CLASSICS = ["Mai Tai", "Zombie", "Painkiller", "Jungle Bird", "Navy Grog", "Daiquiri"];
 
-export function read(asked: string, bar: Bar | null, dice: Dice = Math.random, now = new Date()): Reading {
+export function read(asked: string, bar: Bar, dice: Dice = Math.random, now = new Date()): Reading {
   const q = tidy(asked);
   const kind = kindOf(asked);
-  if (kind === "care")
-    return { kind, sign: "general", ball: "Stay", title: "Stay", line: "That one isn't for the cards. Please talk to someone now. In the US, call or text 988, any hour. Elsewhere, findahelpline.com." };
+  if (kind === "care") {
+    const [title, line] = pick(NOT_FOR_THE_BALL, dice);
+    return { kind, title, line };
+  }
   if (kind === "choice") {
     const from = options(q)!;
     const chosen = cap(pick(from, dice));
-    return { kind, sign: "choice", ball: chosen, title: chosen, line: pick(from.length > 2 ? CHOICE_MANY : CHOICE_LINES, dice) };
+    return { kind, title: chosen, line: pick(from.length > 2 ? CHOICE_MANY : CHOICE_LINES, dice) };
   }
   if (kind === "drink") {
-    if (bar?.state === "yours" && bar.drinks.length) {
-      const { name, rating } = pick(bar.drinks, dice);
-      const line = rating >= 4 ? pick(["You gave it a good mark yourself.", "You liked it before. You'll like it again."], dice) : rating > 0 && rating < 3 ? "You marked it low. Give it another chance." : pick(["It's on your own list.", "Off your own shelf.", "You wrote it down for a reason."], dice);
-      return { kind, sign: "drink", ball: name, title: name, line };
-    }
-    const name = pick(CLASSICS, dice);
-    const line = bar?.state === "signedout" ? "I can't see your own list until you've signed in." : bar?.state === "empty" ? "Your own list is empty. Start with this." : "I couldn't see your own list just now.";
-    return { kind, sign: "drink", ball: name, title: name, line };
+    // (an empty list is the bar as it opens, with its starters on it)
+    const { name, rating } = pick(bar?.length ? bar : CLASSICS.map((name) => ({ name, rating: 0 })), dice);
+    const line = !bar ? "I couldn't see the bar just now, but nobody minds one of these." : rating >= 4 ? pick(["It's well marked, that one.", "It has the stars for it."], dice) : rating > 0 && rating < 3 ? "It's marked low. Give it another chance." : pick(["It's on the bar next door.", "Next door, off the shelf.", "It's written down for a reason."], dice);
+    return { kind, title: name, line };
   }
   if (kind === "when") {
     const [title, line] = whenever(q, dice, now);
-    return { kind, sign: "when", ball: title, title, line };
+    return { kind, title, line };
   }
   if (kind === "yesno") {
     // (whether a thing is so, or was, can't be "not yet")
@@ -232,8 +250,8 @@ export function read(asked: string, bar: Bar | null, dice: Dice = Math.random, n
     const said = already ? (roll < 0.5 ? "yes" : "no") : roll < 0.4 ? "yes" : roll < 0.8 ? "no" : "notyet";
     const sure = 1 + Math.floor(dice() * 5);
     const title = { yes: "Yes", no: "No", notyet: "Not yet" }[said];
-    return { kind, sign: said, ball: title, title, sure, line: `${pick(SURE[said][sure < 3 ? 0 : sure < 5 ? 1 : 2], dice)} ${pick(AFTER[said], dice)}` };
+    return { kind, title, sure, line: `${pick(SURE[said][sure < 3 ? 0 : sure < 5 ? 1 : 2], dice)} ${pick(AFTER[said], dice)}` };
   }
   const [title, line] = pick<readonly [string, string]>(q ? GENERAL_ASKED : GENERAL_THOUGHT, dice);
-  return { kind, sign: "general", ball: title, title, line };
+  return { kind, title, line };
 }
