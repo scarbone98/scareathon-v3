@@ -1793,7 +1793,7 @@ export function createArcadeGames(): MachineData[] {
         />
       ),
     },
-    // --- Keeps your cocktails, on your account. A page of its own (/tiki-bar), opened here. No scores.
+    // --- The owner's cocktails, for everybody to see. A page of its own (/tiki-bar), opened here. No scores.
     {
       name: "Tiki Bar",
       added: "2026-12-26T18:00:00-07:00",
@@ -1802,7 +1802,7 @@ export function createArcadeGames(): MachineData[] {
       hasLeaderboard: false,
       cartridge: {
         color: "#c8452f",
-        tagline: "Keep your favourite cocktails.",
+        tagline: "Stewart's cocktails.",
         font: { family: "Fredoka" },
         about: { released: "2026", players: "1 player", genre: "Toy", developer: "sclondon" },
       },

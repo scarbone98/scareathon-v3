@@ -56,6 +56,7 @@ import cartsRoutes, { CARTS_SQL } from './routes/carts.js';
 import petItemsRoutes, { PET_ITEMS_SQL } from './routes/petItems.js';
 import petShowRoutes, { PET_SHOW_SQL } from './routes/petShow.js';
 import petSaveRoutes, { PET_SAVE_SQL } from './routes/petSave.js';
+import tikiBarRoutes from './routes/tikiBar.js';
 import websocket from '@fastify/websocket';
 import pool from './db/mockDB.js';
 import complianceRoutes from './routes/compliance.js';
@@ -349,6 +350,7 @@ async function main() {
         fastify.register(petItemsRoutes, { prefix: '/pet-items' });
         fastify.register(petShowRoutes, { prefix: '/pet-show' });
         fastify.register(petSaveRoutes, { prefix: '/pet-save' });
+        fastify.register(tikiBarRoutes, { prefix: '/tiki-bar' });
         fastify.register(capsuleRoutes, { prefix: '/capsule' });
         if (isCasinoEnabled()) {
             fastify.register(casinoRoutes, { prefix: '/casino' });

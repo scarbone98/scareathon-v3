@@ -1,4 +1,5 @@
 import pool from '../db/mockDB.js';
+import { isTikiBarOwner } from '../utils/tikiBarOwner.js';
 
 // A creature's game keeps its save on its keeper's account, not in a browser: the game hands
 // the page its save every time it writes one (PetFrame: <PREFIX>_SAVE) and the page sends it
@@ -6,7 +7,8 @@ import pool from '../db/mockDB.js';
 // isn't lost with a browser's storage. The save is the game's own business: it's kept whole
 // and never read here, beyond when it was written and how many live in it.
 
-// (the Tiki Bar's cocktails are kept here too: src/pages/TikiBar/page.tsx)
+// (the Tiki Bar's cocktails are kept here too, but there's one bar for everybody: only its owner
+// may write to it, and anybody can see it: routes/tikiBar.js)
 const GAMES = new Set(['cryptlins', 'tikibar']);
 export const MAX_SAVE_BYTES = 256 * 1024;
 
@@ -104,6 +106,7 @@ export default async function petSaveRoutes(fastify) {
     });
 
     fastify.put('/:game', { bodyLimit: MAX_SAVE_BYTES * 2 }, async (request, reply) => {
+        if (request.params.game === 'tikibar' && !isTikiBarOwner(request.user)) return reply.code(403).send({ error: 'Only the bar\'s owner can change its drinks' });
         try {
             const { status } = await writePetSave(request.user.sub, request.params.game, request.body?.save);
             if (status === 'bad') return reply.code(400).send({ error: 'Not a save' });

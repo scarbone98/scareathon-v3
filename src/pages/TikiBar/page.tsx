@@ -1,22 +1,31 @@
 import { useCallback, useEffect, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { fetchWithAuth } from "../../fetchWithAuth";
 import PixelArrow from "../../station/style/PixelArrow";
 import { usePetSave } from "../../station/things/PetSave";
 import { useSession } from "../PictoBox/api";
 
-// The Tiki Bar: a small 3D bar (a Godot web build, github.com/Sclondon/TikiBar) that keeps your cocktails.
-// The arcade's cartridge opens this same page in its cabinet, so both show the same list. Point
+// The Tiki Bar: a small 3D bar (a Godot web build, github.com/Sclondon/TikiBar) with its
+// owner's cocktails on it, for everybody to see. The arcade's cartridge opens this same page in its cabinet. Point
 // VITE_TIKI_BAR_URL at a local build to try one that isn't live yet.
-const TIKI_BAR_URL = (import.meta.env.VITE_TIKI_BAR_URL as string | undefined) || "https://sclondon.github.io/TikiBar/build/index.html?v=70043c2";
+const TIKI_BAR_URL = (import.meta.env.VITE_TIKI_BAR_URL as string | undefined) || "https://sclondon.github.io/TikiBar/build/index.html?v=ff9cf57";
 const TIKI_BAR_ORIGIN = new URL(TIKI_BAR_URL).origin;
 
 // In the arcade's cabinet, whose own bar has the way out
 const IN_CABINET = window.parent !== window;
 
-// The list is kept on the account (server/routes/petSave.js), in messages with the game (its
-// scripts/account_link.gd says what each does): TIKIBAR_HELLO is answered with TIKIBAR_ACCOUNT, and
-// TIKIBAR_SAVE is a changed list. A list that couldn't be fetched is said to have `failed`: the game
-// sends nothing up until one has been.
+// What the game is told, in messages (its scripts/account_link.gd says what each does): TIKIBAR_HELLO is
+// answered with TIKIBAR_ACCOUNT, and TIKIBAR_SAVE is a changed list. The server says who is asking
+// (server/routes/tikiBar.js). Everybody gets the drinks to look at; the owner gets his own list, kept on his
+// account (server/routes/petSave.js, which takes it from nobody else), to change. A list that couldn't be
+// fetched is said to have `failed`: the game sends nothing up until one has been.
+type Bar = { drinks: unknown[] | null; owner: boolean };
+async function readBar(): Promise<Bar> {
+  const response = await fetchWithAuth("/tiki-bar/drinks");
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return ((await response.json()) as { data: Bar }).data;
+}
+
 export default function TikiBarPage() {
   const navigate = useNavigate();
   // (through the station's little door: back out of it, to where you were stood)
@@ -33,7 +42,15 @@ export default function TikiBarPage() {
 
   const answer = useCallback(async () => {
     const mine = ++turn.current;
-    const said = await list.account().catch(() => ({ who: whoNow.current, save: null, failed: true }));
+    const failed = { who: whoNow.current, save: null, failed: true };
+    const said = await readBar().then(
+      async ({ drinks, owner }) => {
+        if (!owner) return { who: "", save: null, owner, drinks };
+        const mine = await list.account().catch(() => null);
+        return mine?.who ? { ...mine, owner } : { ...failed, who: whoNow.current, owner };
+      },
+      () => ({ ...failed, owner: false })
+    );
     // (asked again, or somebody signed in or out, since)
     if (mine === turn.current) frame.current?.contentWindow?.postMessage({ type: "TIKIBAR_ACCOUNT", ...said }, TIKI_BAR_ORIGIN);
   }, [list]);
