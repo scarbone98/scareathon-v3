@@ -77,6 +77,8 @@ import { buildAutumn, isAutumnSeason } from "./autumn.ts"; // AUTUMN
 import { buildChristmas, christmasRugTexture, isChristmasSeason, snowyGround, winterSign } from "./christmas.ts"; // CHRISTMAS
 import { buildStationClock } from "./stationClock.ts";
 import { featuredEvent } from "../seasonEvents.ts";
+import { buildTeller } from "./fortune/teller.ts";
+import { teller, TELLER_WAKES_MS } from "./fortune/signal.ts";
 import { drawRuneTablet, RUNE_FONT_FAMILY } from "./runes.ts";
 import { loadAvatarManifest } from "../components/avatar/manifest.ts";
 import { mergeFixedParts } from "../pages/ArcadeV2/mergeParts.ts";
@@ -959,99 +961,18 @@ function buildEvents() {
   group.add(box(0.03, 0.6, 0.4, inside, 0, 0.36, 0.03)); // between the cupboards
   group.add(box(1.5, 0.06, 0.52, wooden("#241a12", 0.9), 0, 0.03, 0.03)); // the plinth
   const paper = standard("#e4d9bd", 0.9);
-  // What's kept in the right-hand cupboard: a brain in a jar. It glows a little, enough to be
-  // seen by in the dark in there, and it turns slowly in whatever it's kept in
-  const jar = new Group();
-  jar.position.set(0.42, 0.08, 0.02);
-  const jarIron = standard("#2b2a28", 0.5);
-  jar.add(new Mesh(new CylinderGeometry(0.135, 0.145, 0.03, 20), jarIron).translateY(0.015)); // its foot
-  jar.add(new Mesh(new CylinderGeometry(0.12, 0.125, 0.035, 20), jarIron).translateY(0.395)); // its lid
-  jar.add(new Mesh(new CylinderGeometry(0.03, 0.04, 0.03, 12), jarIron).translateY(0.425));
-  const pickle = new Mesh(
-    new CylinderGeometry(0.118, 0.118, 0.33, 24),
-    new MeshBasicMaterial({ color: "#7fd66a", transparent: true, opacity: 0.22, depthWrite: false, fog: false })
-  );
-  pickle.position.y = 0.2;
-  pickle.renderOrder = 1;
-  const brainSkin = standard(
-    "#ffffff",
-    0.6,
-    paint(128, 128, (ctx, w, h) => {
-      ctx.fillStyle = "#e7a1a9";
-      ctx.fillRect(0, 0, w, h);
-      // (its folds: rows of little loops, each row a shade darker in its furrows)
-      ctx.strokeStyle = "#a85a6b";
-      ctx.lineWidth = 3;
-      ctx.lineCap = "round";
-      for (let row = 0; row < 9; row += 1) {
-        ctx.beginPath();
-        for (let x = -8; x <= w + 8; x += 4) {
-          const y = 8 + row * 14 + Math.sin(x * 0.33 + row * 1.9) * 5 + Math.sin(x * 0.11 + row) * 3;
-          if (x === -8) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
-        }
-        ctx.stroke();
-      }
-    })
-  );
-  brainSkin.emissive = new Color("#6e2f3c");
-  brainSkin.emissiveIntensity = 0.9;
-  const brain = new Group();
-  brain.position.y = 0.21;
-  [-1, 1].forEach((side) => {
-    const half = new Mesh(new SphereGeometry(0.058, 16, 12), brainSkin);
-    half.scale.set(0.78, 0.86, 1.2);
-    half.position.x = side * 0.036;
-    brain.add(half);
-  });
-  const hind = new Mesh(new SphereGeometry(0.034, 12, 10), brainSkin); // the little one at the back
-  hind.scale.set(1.5, 0.8, 1);
-  hind.position.set(0, -0.04, -0.045);
-  brain.add(hind);
-  const stem = new Mesh(new CylinderGeometry(0.014, 0.01, 0.07, 8), brainSkin);
-  stem.position.set(0, -0.075, -0.03);
-  stem.rotation.x = -0.3;
-  brain.add(stem);
-  jar.add(brain);
-  jar.add(pickle);
-  // The glass, and a strip of a label gone brown
-  const glass = new Mesh(
-    new CylinderGeometry(0.125, 0.125, 0.35, 24, 1, true),
-    new MeshStandardMaterial({ color: "#cfe8d8", roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.2, depthWrite: false })
-  );
-  glass.position.y = 0.205;
-  glass.renderOrder = 2;
-  jar.add(glass);
-  const label = plane(
-    0.11,
-    0.05,
-    standard(
-      "#ffffff",
-      0.9,
-      paint(110, 50, (ctx, w, h) => {
-        ctx.fillStyle = "#d8c9a0";
-        ctx.fillRect(0, 0, w, h);
-        ctx.strokeStyle = "#5a4630";
-        ctx.strokeRect(3, 3, w - 6, h - 6);
-        ctx.fillStyle = "#3a2a1c";
-        ctx.font = "italic 700 20px Georgia, serif";
-        ctx.textAlign = "center";
-        ctx.fillText("SPARE", w / 2, 32);
-      })
-    ),
-    0,
-    0.075,
-    0.127
-  );
-  jar.add(label);
-  group.add(jar);
-  group.userData.brain = brain;
+  // What's kept in the right-hand cupboard: the fortune teller's parlour (fortune/teller.ts), stood
+  // here once it's fetched. (The brain in a jar that was here before is in retired/brainJar.ts)
+  const parlour = new Group();
+  parlour.position.set(0.352, 0.082, 0.222);
+  group.add(parlour);
+  group.userData.parlour = parlour;
   // The left-hand cupboard is the way into the Tiki Bar
   const tiki = buildTikiDoor();
   tiki.position.set(-0.36, 0.36, 0.27);
   group.add(tiki);
   group.userData.tikiSpill = tiki.userData.spill;
-  // The drawers pull out and the right-hand cupboard's door swings open, a tap each (and shut, another)
+  // The drawers pull out, a tap each (and shut, another), and the right-hand cupboard's door swings open
   [-0.36, 0.36].forEach((x) => {
     const drawer = new Group();
     drawer.position.set(x, 0.8, 0.26);
@@ -1088,6 +1009,9 @@ function buildEvents() {
     door.add(box(0.64, 0.56, 0.03, face, -0.32, 0, 0));
     door.add(box(0.025, 0.06, 0.03, brass, -0.58, 0.04, 0.025));
     door.userData.swing = 1;
+    // (tapped, it's the page that opens it, and walks you up to who's behind it: see the loop)
+    door.userData.asksFor = "teller";
+    group.userData.tellerDoor = door;
     group.add(opens(door, "door"));
   });
 
@@ -4643,6 +4567,40 @@ export default function StationScene({ at, heading, onSelect, onTurn, boards, pa
     scene.add(peeper);
     let hovered: StopId | null = null;
 
+    // The fortune teller in the flyer stand's right-hand cupboard (fortune/teller.ts)
+    const fortune = buildTeller(glowTexture(), (thing) => compileShaders(renderer, thing, camera, scene));
+    (events.userData.parlour as Group).add(fortune.group);
+    const tellerDoor = (events.userData.tellerDoor as Group).userData.opens as { open: boolean; k: number };
+    let tellerClose = false; // up over her ball, rather than in front of the parlour
+    const withTeller = () => latest.current.at === "events" && latest.current.zoom === "teller";
+    const updateTeller = (t: number) => {
+      const visiting = withTeller();
+      if (latest.current.at === "events" || visiting) {
+        if (!teller.failed || (visiting && !tellerDoor.open)) fortune.load();
+      }
+      // (the door waits for her to be in; if she can't be fetched it opens on an empty cupboard)
+      if (visiting && !tellerDoor.open && (teller.here || teller.failed)) {
+        // (nothing left hanging open in the way)
+        opening.forEach((thing) => (thing.userData.opens.open = false));
+        tellerDoor.open = true;
+      } else if (!visiting && tellerDoor.open) tellerDoor.open = false;
+      if (visiting && teller.here && teller.phase === "shut" && tellerDoor.k > 0.45) teller.set("waking");
+      if (teller.phase === "waking" && performance.now() - teller.since > (reduced ? 400 : TELLER_WAKES_MS)) {
+        teller.set("ready");
+        teller.onAwake?.();
+      }
+      const close = visiting && (teller.phase === "gazing" || teller.phase === "telling");
+      if (close !== tellerClose) {
+        tellerClose = close;
+        if (visiting) {
+          goal = fortune.pose(close, camera);
+          gsap.killTweensOf(cam);
+          gsap.to(cam, { ...goal, yaw: cam.yaw + wrapAngle(-cam.yaw), duration: reduced ? 0 : 1.25, ease: "power2.inOut" });
+        }
+      }
+      fortune.update(t, reduced, tellerDoor.k, look, camera, width, height);
+    };
+
     // Camera: a pose (position, yaw, pitch) tweened between the hub's headings and the stops.
     // `pull` backs close-ups off, and moves the hub towards the platform edge, on tall screens.
     const cam = { x: HUB.pos[0], y: HUB.pos[1], z: HUB.pos[2], yaw: 0, pitch: 0 };
@@ -4665,6 +4623,8 @@ export default function StationScene({ at, heading, onSelect, onTurn, boards, pa
       if (stopId === "bench" && latest.current.zoom === "radio") return radioPose();
       // The champion's plaque beside the scoreboard, up close
       if (stopId === "departures" && latest.current.zoom === "champion" && championPoseRef.current) return championPoseRef.current();
+      // The fortune teller's cupboard
+      if (withTeller()) return fortune.pose(tellerClose, camera);
       // Reading something up close: square on to it (a leaning flyer is looked down at),
       // just far enough back that all of it fits
       const zoomed = latest.current.zoom ? placed.find(({ spec }) => spec.id === latest.current.zoom && spec.stop === stopId) : null;
@@ -4712,6 +4672,7 @@ export default function StationScene({ at, heading, onSelect, onTurn, boards, pa
     };
     let lastAt: StopId | null = latest.current.at;
     let lastFacing: Heading = latest.current.heading;
+    let lastWithTeller = false;
     let goal: { x: number; y: number; z: number; yaw: number; pitch: number } | null = null;
     // Through a door that leads out of the station (the Tiki Bar's): up to it as it swings open and
     // into the light behind it, while the page goes dark and then on to where it leads
@@ -4734,6 +4695,9 @@ export default function StationScene({ at, heading, onSelect, onTurn, boards, pa
       goal = pose;
       const yaw = cam.yaw + wrapAngle(pose.yaw - cam.yaw); // turn the short way round
       const walking = stopId !== lastAt;
+      // (down to the fortune teller's cupboard, or up from it: a bend at the knees, not a turn)
+      const stooping = withTeller() !== lastWithTeller;
+      lastWithTeller = withTeller();
       const cameFrom = lastAt;
       const wasFacingTracks = !lastAt && lastFacing === "back";
       lastAt = stopId;
@@ -4744,7 +4708,7 @@ export default function StationScene({ at, heading, onSelect, onTurn, boards, pa
       // being taken
       const toTracks = !walking && !stopId && facing === "back";
       const fromTracks = wasFacingTracks && !(stopId === null && facing === "back");
-      const duration = instant || reduced ? 0 : fromTracks ? (walking ? 1.5 : 1.0) : walking ? 1.0 : toTracks ? 0.65 : 0.38;
+      const duration = instant || reduced ? 0 : fromTracks ? (walking ? 1.5 : 1.0) : walking || stooping ? 1.0 : toTracks ? 0.65 : 0.38;
       gsap.killTweensOf(cam);
       // The trap door is gone down in two moves: over to it, looking in as its lid swings up,
       // then down the shaft. And climbed out of the same way, back to front
@@ -4766,7 +4730,7 @@ export default function StationScene({ at, heading, onSelect, onTurn, boards, pa
             .to(cam, { ...pose, yaw: over.yaw + wrapAngle(pose.yaw - over.yaw), duration: 0.9, ease: "power1.inOut" });
         return;
       }
-      gsap.to(cam, { ...pose, yaw, duration, ease: walking || toTracks || fromTracks ? "power1.inOut" : "power3.out" });
+      gsap.to(cam, { ...pose, yaw, duration, ease: walking || stooping || toTracks || fromTracks ? "power1.inOut" : "power3.out" });
     };
     goRef.current = (stopId, facing) => {
       aimed = facing;
@@ -4884,7 +4848,7 @@ export default function StationScene({ at, heading, onSelect, onTurn, boards, pa
       const rect = canvas.getBoundingClientRect();
       look.toYaw = -(((event.clientX - rect.left) / rect.width) * 2 - 1) * 0.06;
       look.toPitch = -(((event.clientY - rect.top) / rect.height) * 2 - 1) * 0.04;
-      hovered = pick(event.clientX, event.clientY);
+      hovered = withTeller() ? null : pick(event.clientX, event.clientY);
       canvas.style.cursor = hovered ? "pointer" : "default";
     };
     const onPointerUp = (event: PointerEvent) => {
@@ -4920,6 +4884,13 @@ export default function StationScene({ at, heading, onSelect, onTurn, boards, pa
         const rect = canvas.getBoundingClientRect();
         pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
         raycaster.setFromCamera(pointer, camera);
+        // (at the fortune teller's, only her door's worked from here: shut, it's the way back. Her
+        // ball and the rest are the page's, and a near miss of them does nothing)
+        if (withTeller()) {
+          if (raycaster.intersectObjects(openers, false)[0]?.object.userData.opener === events.userData.tellerDoor) emptyTapped?.();
+          down = null;
+          return;
+        }
         if (flickLitter(event.clientX, event.clientY)) {
           down = null;
           return;
@@ -4929,6 +4900,11 @@ export default function StationScene({ at, heading, onSelect, onTurn, boards, pa
         if (opened?.userData.leadsTo) {
           down = null;
           goThrough(opened);
+          return;
+        }
+        if (opened?.userData.asksFor) {
+          down = null;
+          partTapped(opened.userData.asksFor as string);
           return;
         }
         if (opened) {
@@ -5151,10 +5127,8 @@ export default function StationScene({ at, heading, onSelect, onTurn, boards, pa
 
       overhead.intensity = reduced ? 11 : 11 * (0.8 + 0.2 * Math.sin(t * 5.1) * Math.sin(t * 1.7 + 1));
       tickRadio(t);
-      const brain = events.userData.brain as Group;
+      updateTeller(t);
       if (!reduced) {
-        brain.rotation.y = Math.sin(t * 0.35) * 0.9;
-        brain.position.y = 0.21 + Math.sin(t * 1.1) * 0.012;
         // (the light round the Tiki Bar's door, as from a fire inside)
         (events.userData.tikiSpill as MeshBasicMaterial).opacity = 0.5 + Math.sin(t * 2.1) * 0.05 + Math.sin(t * 5.3) * 0.03;
       }
@@ -5529,6 +5503,7 @@ export default function StationScene({ at, heading, onSelect, onTurn, boards, pa
       canvas.removeEventListener("pointerleave", onPointerLeave);
       gsap.killTweensOf(cam);
       goRef.current = null;
+      fortune.dispose();
       paintBoardsRef.current = null;
       scene.traverse((object) => {
         const item = object as Mesh;
