@@ -44,19 +44,27 @@ The right one, a crystal ball, opens on a fortune teller the size of a doll, asl
 a violet hood, a beaded veil over nothing but dark and two tall eyes. The camera's square on to her and level.
 
 - **Asking**: write on the slip, or only think it, and hold a finger on the ball. (If nobody has for 4 s a hand points up at
-  the ball, once.) It charges for 3 s while she makes four hand signs; full, it lets go by itself, and what she says comes up in the
+  the ball, once.) It charges for 3 s while she makes four hand signs, drawn from a dozen; full, it lets go by itself, and what she says comes up in the
   ball and stays till you ask again or leave. Lift your finger early and it runs down, with nothing said.
 - **Answers** (`reading.ts`): yes, no or not yet, and how sure she is (the ball's edge burns brighter), one of your options, a time, a
   drink that's on the Tiki Bar (`/tiki-bar/drinks`), or something general. Plain dice; nothing sent or kept. A question that plainly
   speaks of suicide or self-harm is caught before all of those and only ever gets a vague, kind line; talk of dying in general gets a fortune.
 - **Code** in `src/station/fortune/`: `FortuneTeller.tsx` is what's laid over the scene, `teller.ts` is she herself and where the camera
-  stands, `signal.ts` is the turn the two share. The scene winds the charge; the page decides the answer.
-- **Model**: `art/station/build_teller.py` -> `teller.blend` and `public/models/FortuneTeller.glb` (1.6 MB), fetched on coming up to the
-  stand. Her moves, signs and veil are clips keyed in Blender; Charge is played by how full the ball is. The light's baked into two pictures, the
-  candle's and the ball's, mixed as it charges, and drawn unlit: one more real lamp makes three.js compile every lit material in the station again.
-  If she can't be fetched the cupboard opens empty. The first one, with a face, is in `art/station/retired/`; the brain in a jar
-  that was there before her in `src/station/retired/brainJar.ts`.
-- **Drawing order**: solid things, the glow of her eyes, the veil (see-through, no depth), then the ball's glow and the motes. Glow planes
+  stands, `hands.ts` picks what her hands do, `glass.ts` is the inside of the ball, `words.ts` sets the words for it, `signal.ts` is the
+  turn the scene and the page share. The scene winds the charge; the page decides the answer.
+- **The ball** is a picture of its own over the scene, as fine as the screen (the scene's drawn small and scaled up): one shader steps through fog read
+  from a small tiling noise, 14 steps down to 7 if the phone's slow, with stars at three depths, the words stood in the fog, and glass over it.
+  Nothing of hers may pass in front of it. Its canvas is never made another size: Safari stops showing a WebGL canvas that is. Where it can't be
+  drawn, the scene's own simple ball shows, with the words flat on it. The words are in Cormorant Upright (SIL Open Font Licence), fetched with her.
+- **Model**: `art/station/build_teller.py` -> `teller.blend` and `public/models/FortuneTeller.glb` (1.8 MB), fetched on coming up to the
+  stand. Her hands are a puppet's: carved pieces, one bone each, nothing that bends. Her clips are keyed in Blender in two sets played one over the other:
+  the rest of her, and her arms (`HANDS`: a dozen signs, three ways to let go, five things to do while she waits). Every sign starts and
+  ends with her hands up either side of the ball, so any can follow any. A new one is an entry in `SIGNS`; `hands.ts` finds it by its name.
+  Her sleeves fall back when her arms are up, which keeps them out of her hair. The light's baked into two pictures, the candle's and the ball's,
+  mixed as it charges, and drawn unlit: one more real lamp makes three.js compile every lit material in the station again. If she can't be fetched the
+  cupboard opens empty. The first one, with a face, is in `art/station/retired/`; the brain in a jar that was there before her in
+  `src/station/retired/brainJar.ts`.
+- **Drawing order**: solid things, the glow of her eyes, the veil (see-through, no depth), then the ball's glow and the motes; the ball itself over all of it. Glow planes
   need `depthTest: false`, or whatever they reach into cuts an edge in them.
 
 Small interactions: tap a ceiling lamp and it flickers; leaves, stubs and paper scraps are strewn fresh

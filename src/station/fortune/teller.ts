@@ -20,11 +20,13 @@ import {
   PointsMaterial,
   Quaternion,
   ShaderMaterial,
+  SRGBColorSpace,
   type Texture,
   Vector3,
 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { teller, TELLER_MS, type TellerPhase } from "./signal.ts";
+import { createHands } from "./hands.ts";
+import { flashAt, teller, TELLER_MS, type TellerPhase } from "./signal.ts";
 
 // The fortune teller in the flyer stand's right-hand cupboard: she, her table, her ball and her
 // candle (art/station/build_teller.py -> public/models/FortuneTeller.glb). Fetched the first
@@ -116,6 +118,22 @@ const moteTexture = () =>
     }
     ctx.fill();
   });
+// An eye: a light in the dark, soft at its edge
+const eyeTexture = () => {
+  const texture = picture(128, (ctx, s) => {
+    const c = s / 2;
+    const g = ctx.createRadialGradient(c, c, 0, c, c, c);
+    g.addColorStop(0, "rgba(244,253,255,1)");
+    g.addColorStop(0.42, "rgba(206,243,255,1)");
+    g.addColorStop(0.6, "rgba(140,214,255,0.92)");
+    g.addColorStop(0.76, "rgba(84,164,255,0.36)");
+    g.addColorStop(1, "rgba(60,120,255,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, s, s);
+  });
+  texture.colorSpace = SRGBColorSpace;
+  return texture;
+};
 // The ring of light that goes out from the ball
 const ringTexture = () =>
   picture(256, (ctx, s) => {
@@ -128,6 +146,14 @@ const ringTexture = () =>
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, s, s);
   });
+
+// How a ball looks whose edge is `sine` off its middle (the sine of the angle), `off` radians from where
+// the eye's pointed: where its middle comes, and half its breadth and height, on a page one away
+const roundOf = (sine: number, off: number) => {
+  const s = Math.min(0.98, sine);
+  const room = Math.max(0.02, Math.cos(off) ** 2 - s * s);
+  return { middle: (Math.sin(off) * Math.cos(off)) / room, broad: s / Math.sqrt(room), tall: (s * Math.sqrt(1 - s * s)) / room };
+};
 
 const MOTES = 72;
 const MIDDLE = new Vector3(0, BALL_Z, -BALL_Y);
@@ -143,7 +169,8 @@ export function buildTeller(glow: CanvasTexture, compile: (thing: Object3D) => P
   let gone = false;
   let mixer: AnimationMixer | null = null;
   const actions = new Map<string, AnimationAction>();
-  let playing: AnimationAction | null = null;
+  let playing: AnimationAction | null = null; // (the rest of her: her hands are apart, see hands.ts)
+  let hands: ReturnType<typeof createHands> | null = null;
   let ball: Mesh | null = null;
   let flame: Mesh | null = null;
   const mist = ballMaterial();
@@ -151,7 +178,7 @@ export function buildTeller(glow: CanvasTexture, compile: (thing: Object3D) => P
   const lit: MeshBasicMaterial[] = []; // what the candle lights
   const charged: Texture[] = []; // ...and what the ball does, a picture to each
   const ballLight = { value: 0 }; // how strongly
-  const eyeLight = new MeshBasicMaterial({ color: "#c9f4ff", fog: false });
+  const eyeLight = new MeshBasicMaterial({ color: "#ffffff", map: eyeTexture(), transparent: true, depthWrite: false, fog: false });
   const gauze = new MeshBasicMaterial({ color: "#8a78a8", transparent: true, depthWrite: false, fog: false });
   // (soft lights, over whatever they reach into: the table, or her brow, would cut an edge in one)
   const light = (size: number, color: string, opacity: number, order: number, map: Texture = glow) => {
@@ -167,7 +194,7 @@ export function buildTeller(glow: CanvasTexture, compile: (thing: Object3D) => P
   const halo = light(0.32, "#ff9a40", 0.36, 1);
   const aura = light(0.5, "#8a6cff", 0, 4); // round the ball
   const ring = light(1, "#cfc4ff", 0, 5, ringTexture());
-  const eyes: { bone: Object3D; shine: Mesh }[] = [];
+  const eyes: { bone: Object3D; shine: Mesh; bloom: Mesh }[] = [];
 
   // The motes: one pool, drawn in to the ball while it's charging and thrown out when it lets go
   const motes = Array.from({ length: MOTES }, () => ({ at: new Vector3(), going: new Vector3(), age: 1, life: 1, inward: false }));
@@ -260,6 +287,7 @@ export function buildTeller(glow: CanvasTexture, compile: (thing: Object3D) => P
         ball.material = mist;
         flame.material = new MeshBasicMaterial({ color: "#ffe09a", fog: false });
         eyeMesh.material = eyeLight;
+        eyeMesh.renderOrder = 1;
         // (her veil's picture is how thick it is. It goes on after everything solid, and after the
         // glow of her eyes, so it's always over them; and the ball, in front, still hides it)
         gauze.alphaMap = (veil.material as MeshStandardMaterial).map;
@@ -289,8 +317,9 @@ export function buildTeller(glow: CanvasTexture, compile: (thing: Object3D) => P
         group.add(aura, ring, cloud);
         ["eye_L", "eye_R"].forEach((name) => {
           const shine = light(0.13, "#6fb4ff", 0.3, 2);
-          group.add(shine);
-          eyes.push({ bone: bones.get(name)!, shine });
+          const bloom = light(0.085, "#8cc8ff", 0.2, 3.5); // (and what of it gets out through the veil)
+          group.add(shine, bloom);
+          eyes.push({ bone: bones.get(name)!, shine, bloom });
         });
         mixer = new AnimationMixer(file.scene);
         file.animations.forEach((clip) => {
@@ -301,6 +330,8 @@ export function buildTeller(glow: CanvasTexture, compile: (thing: Object3D) => P
           }
           actions.set(clip.name, action);
         });
+        hands = createHands(actions);
+        hands.still("ArmsRest");
         play("Sleep", 0);
         group.add(file.scene);
         // (her few little shaders ready before she's shown, so the door doesn't stick as it opens)
@@ -328,7 +359,7 @@ export function buildTeller(glow: CanvasTexture, compile: (thing: Object3D) => P
     const dt = Math.min(Math.max(t - last, 0), 0.1);
     last = t;
     group.visible = teller.here && ajar > 0;
-    if (!group.visible || !mixer || !ball || !flame) {
+    if (!group.visible || !mixer || !hands || !ball || !flame) {
       teller.ball = null;
       teller.charge = 0;
       return;
@@ -347,12 +378,22 @@ export function buildTeller(glow: CanvasTexture, compile: (thing: Object3D) => P
     const since = phase === "telling" ? tellingFor() : 99; // (since it let go)
 
     if (phase !== shown) {
-      if (phase === "shut") play("Sleep", 0.3);
-      else if (phase === "waking") play("Wake", 0.15);
-      else if (phase === "ready") play("Idle", 0.55);
-      else if (phase === "charging") play("Charge", 0.2);
-      else if (phase === "telling") {
+      if (phase === "shut") {
+        play("Sleep", 0.3);
+        hands.rest();
+      } else if (phase === "waking") {
+        play("Wake", 0.15);
+        hands.wake();
+      } else if (phase === "ready") {
+        play("Idle", 0.55);
+        if (shown === "charging" || shown === "brimming") hands.lower();
+        else if (shown === "telling") hands.rest(0.45);
+      } else if (phase === "charging") {
+        play("Charge", 0.2);
+        hands.conjure(((1 - c) * TELLER_MS.charge) / 1000);
+      } else if (phase === "telling") {
         play("Release", 0.05);
+        hands.fling();
         if (!reduced) for (let i = 0; i < 46; i += 1) mote(false);
       }
       shown = phase;
@@ -363,13 +404,18 @@ export function buildTeller(glow: CanvasTexture, compile: (thing: Object3D) => P
     if (reduced && playing) {
       // (she takes up each pose, and keeps still in it; while it's charging, how she sits)
       const still = playing === charging ? actions.get("Idle")! : playing;
-      actions.forEach((action) => action !== still && action.stop());
+      hands.still(phase === "telling" ? "ArmsTold" : "ArmsRest");
+      actions.forEach((action, name) => action !== still && !name.startsWith("Arms") && action.stop());
       if (!still.isRunning()) still.play();
       const clip = still.getClip();
       still.stopFading().setEffectiveWeight(1);
       still.time = ["Wake", "Release"].includes(clip.name) ? clip.duration - 0.001 : 0;
       mixer.update(0);
-    } else mixer.update(dt);
+    } else {
+      if (phase === "ready") hands.wait(dt);
+      hands.update(dt);
+      mixer.update(dt);
+    }
 
     // She looks at whatever's moving, or whoever's in front of her
     const ease = Math.min(1, dt * 4);
@@ -380,7 +426,7 @@ export function buildTeller(glow: CanvasTexture, compile: (thing: Object3D) => P
     bones.get("head")!.quaternion.premultiply(nod.setFromEuler(tilt.set(looking.pitch + Math.sin(t * 61) * shaking, looking.yaw, Math.sin(t * 47) * shaking)));
 
     // The flash: one soft pulse, up in a moment and gone in half a second (none, if nothing's to move)
-    const flash = reduced || since > 2 ? 0 : clamp01(since / 0.05) * Math.exp(-Math.max(0, since - 0.05) * 6);
+    const flash = reduced ? 0 : flashAt(since);
     // (the words are read by what's left of the ball's light)
     const told = phase === "telling" ? clamp01(since / 0.6) : 0;
 
@@ -404,8 +450,8 @@ export function buildTeller(glow: CanvasTexture, compile: (thing: Object3D) => P
 
     // Her eyes, brighter with it; and her veil catches the light
     const bright = 0.9 + 0.35 * c + 0.4 * flash;
-    eyeLight.color.setRGB(0.62 * bright, 0.93 * bright, Math.max(1, bright));
-    gauze.color.setRGB(0.25 + 0.16 * c + 0.4 * flash, 0.19 + 0.12 * c + 0.36 * flash, 0.38 + 0.34 * c + 0.5 * flash);
+    eyeLight.color.setScalar(bright);
+    gauze.color.setRGB(0.29 + 0.12 * c + 0.4 * flash, 0.215 + 0.1 * c + 0.36 * flash, 0.44 + 0.26 * c + 0.5 * flash);
 
     // The motes
     if (!reduced && phase === "charging" && c > 0.06) {
@@ -425,18 +471,28 @@ export function buildTeller(glow: CanvasTexture, compile: (thing: Object3D) => P
     u.time.value = spin;
 
     group.updateWorldMatrix(true, true);
-    eyes.forEach(({ bone, shine }) => {
+    eyes.forEach(({ bone, shine, bloom }) => {
       group.worldToLocal(bone.getWorldPosition(point));
       shine.position.set(point.x, point.y, point.z + 0.006);
       strength(shine, 0.30 + 0.45 * c + 0.3 * flash);
-      shine.scale.setScalar(Math.max(0.0001, Math.min(1.25, bone.scale.y)) * (0.8 + 0.5 * c));
+      const open = Math.max(0.0001, Math.min(1.25, bone.scale.y));
+      shine.scale.setScalar(open * (0.8 + 0.5 * c));
+      bloom.position.set(point.x, point.y, point.z + 0.03);
+      strength(bloom, 0.17 + 0.2 * c + 0.2 * flash);
+      bloom.scale.setScalar(open * (0.9 + 0.4 * c));
     });
     camera.updateMatrixWorld();
     ball.getWorldPosition(point);
     const away = point.distanceTo(camera.position);
-    const r = ((Math.tan(Math.asin(Math.min(0.99, BALL_R / away))) / Math.tan(((camera.fov * Math.PI) / 180) / 2)) * height) / 2;
+    // (a ball off the middle of the view is seen as an egg: a little longer than it's broad, and its
+    // middle a little further out than its middle is)
+    const below = Math.atan2(camera.position.y - point.y, camera.position.z - point.z);
+    const seen = roundOf(BALL_R / away, below);
+    const scale = height / 2 / Math.tan(((camera.fov * Math.PI) / 180) / 2);
     point.project(camera);
-    teller.ball = { x: ((point.x + 1) / 2) * width, y: ((1 - point.y) / 2) * height, r };
+    teller.ball = { x: ((point.x + 1) / 2) * width, y: ((1 - point.y) / 2) * height + (seen.middle - Math.tan(below)) * scale, r: seen.broad * scale, tall: seen.tall * scale, away: away / BALL_R };
+    teller.lean = { x: lean.yaw * 5, y: lean.pitch * 4 };
+    ball.visible = !teller.fine;
   };
 
   // Where to stand: square on to her, level with her, as near as leaves her, and the whole of the
@@ -467,7 +523,7 @@ export function buildTeller(glow: CanvasTexture, compile: (thing: Object3D) => P
         const fits = above + below <= free && (close ? half / wide <= 0.93 : 0.15 / ((0.25 + away) * wide) <= 0.97 && 0.118 / ((0.1 + away) * wide) <= 1.12);
         if (!fits) continue;
         const middle = 1 - (top + bottom) / height;
-        best = { height: eye, away, shift: ((middle - (above - below) / 2) * height) / 2, r: ((half / tall) * height) / 2 };
+        best = { height: eye, away, shift: ((middle - (above - below) / 2) * height) / 2, r: ((roundOf(BALL_R / Math.hypot(d, eye - BALL_Z), Math.atan2(eye - BALL_Z, d)).broad / tall) * height) / 2 };
       }
       return best ?? { height: eye, away: 0.5, shift: 0, r: 60 };
     };
@@ -485,7 +541,8 @@ export function buildTeller(glow: CanvasTexture, compile: (thing: Object3D) => P
   };
   // (creeps in as the ball fills, and all the way once it's told)
   const approach = (dt: number, reduced: boolean) => {
-    const want = teller.phase === "telling" ? 1 : reduced ? 0 : (teller.phase === "charging" || teller.phase === "brimming" || teller.phase === "ready") ? teller.charge ** 1.3 * 0.42 : 0;
+    // (not so far that her hands are off the sides of a phone)
+    const want = teller.phase === "telling" ? 1 : reduced ? 0 : teller.phase === "charging" || teller.phase === "brimming" || teller.phase === "ready" ? teller.charge ** 1.3 * 0.3 : 0;
     near = reduced ? want : toward(near, want, teller.phase === "telling" ? 6.5 : 4, dt);
     if (teller.phase === "shut") near = 0;
   };
@@ -509,5 +566,5 @@ export function buildTeller(glow: CanvasTexture, compile: (thing: Object3D) => P
     gauze.alphaMap?.dispose();
   };
 
-  return { group, load, update, pose, approach, jolt, dispose };
+  return { group, load, update, pose, approach, jolt, dispose, hands: () => hands };
 }
