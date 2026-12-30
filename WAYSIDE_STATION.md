@@ -53,9 +53,10 @@ a violet hood, a beaded veil over nothing but dark and two tall eyes. The camera
 - **Asking**: write on the slip, or only think it, and hold a finger on the ball. (If nobody has for 4 s a hand points up at
   the ball, once.) It charges for 3 s while she makes four hand signs, drawn from a dozen; full, it lets go by itself, and what she says comes up in the
   ball and stays till you ask again or leave. Lift your finger early and it runs down, with nothing said.
-- **Answers** (`reading.ts`): yes, no or not yet, and how sure she is (the ball's edge burns brighter), one of your options, a time, a
+- **Answers** (`reading.ts`): one phrase, with nothing under it (the user: "The fortunes should not have a subtitle"), so each must stand alone. Yes, no or
+  not yet, worded by how sure she is ("Yes, just barely" to "Without a doubt"; the ball's edge burns brighter too), one of your options, a time, a
   drink that's on the Tiki Bar (`/tiki-bar/drinks`), or something general. Plain dice; nothing sent or kept. A question that plainly
-  speaks of suicide or self-harm is caught before all of those and only ever gets a vague, kind line; talk of dying in general gets a fortune.
+  speaks of suicide or self-harm is caught before all of those and only ever gets one vague, kind phrase; talk of dying in general gets a fortune.
 - **What she says** for herself, in the ticketmaster's manner (`TellerSays.tsx`; the lettering is `things/SpokenLine.tsx`, which he and his shop use
   too): a line when she wakes, one if you let go early, one time in three that you ask again, and one after 12 s of waiting, once an opening. Nothing while
   the ball's filling or read, and nothing more that opening once a question's spoken of self-harm.

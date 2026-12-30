@@ -72,9 +72,9 @@ export function plan(text: string, tune: Tune = HERS): Sounded[] {
 }
 
 // Under an answer: a syllable a word, few and far between, going down, each let ring
-export function answerPlan(answer: string, line: string): [seconds: number, syllable: number, pitch: number][] {
-  const roll = dice(answer + line);
-  const words = answer.split(/\s+/).filter(Boolean).length + Math.round(line.split(/\s+/).filter(Boolean).length / 4);
+export function answerPlan(answer: string): [seconds: number, syllable: number, pitch: number][] {
+  const roll = dice(answer);
+  const words = answer.split(/\s+/).filter(Boolean).length;
   const many = Math.min(5, Math.max(2, words));
   let previous = -1;
   return Array.from({ length: many }, (_, i) => {
@@ -176,11 +176,11 @@ export function lettered(shown: number) {
   const [, k, pitch] = line.sounded[due];
   voice.playing.push(sound(now, voice.out, clips!, k, pitch, now.currentTime));
 }
-export function sayAnswer(answer: string, under: string) {
+export function sayAnswer(answer: string) {
   const it = begin();
   if (!it) return;
   const through = echoing(it.now, it.out);
-  answerPlan(answer, under).forEach(([seconds, k, pitch]) => it.playing.push(sound(it.now, through, clips!, k, pitch, it.now.currentTime + seconds, 0.92)));
+  answerPlan(answer).forEach(([seconds, k, pitch]) => it.playing.push(sound(it.now, through, clips!, k, pitch, it.now.currentTime + seconds, 0.92)));
 }
 // Stops: a very short fade, as a cut clicks
 export function hush() {

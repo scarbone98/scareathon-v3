@@ -22,8 +22,8 @@ function theBar(): Promise<Bar> {
     if (!response.ok) return null;
     const body = (await response.json()) as { data?: { drinks?: unknown } };
     // (none, until somebody has changed what it opened with)
-    const list = Array.isArray(body.data?.drinks) ? (body.data.drinks as { name?: unknown; rating?: unknown }[]) : [];
-    return list.filter((drink) => typeof drink?.name === "string" && drink.name.trim()).map((drink) => ({ name: String(drink.name).trim(), rating: Number(drink.rating) || 0 }));
+    const list = Array.isArray(body.data?.drinks) ? (body.data.drinks as { name?: unknown }[]) : [];
+    return list.map((drink) => (typeof drink?.name === "string" ? drink.name.trim() : "")).filter(Boolean);
   })().catch((): Bar => null);
   return Promise.race([answer, new Promise<Bar>((late) => window.setTimeout(() => late(null), 5000))]);
 }
@@ -40,9 +40,8 @@ function Pixels({ rows, className }: { rows: string[]; className?: string }) {
 const HAND = [".....oo......", "....owwo.....", "....owwo.....", "....owwooo...", "....owwowwoo.", ".oo.owwowwowo", "owwoowwwwwwwo", "owwwowwwwwwwo", ".owwwwwwwwwwo", "..owwwwwwwwo.", "..osswwwwsso.", "...ossssssso.", "...oooooooo.."];
 const AGAIN = ["....yyyyy..y", "...yy...yyyy", "..yy.....yyy", ".yy.....yyyy", ".yy.........", ".yy.........", ".yy.......yy", "..yy.....yy.", "...yy...yy..", "....yyyyy..."];
 
-// How the words come: up out of the deep of the fog, the answer first and her line after it, and
-// down again when you've done with them. Both as [how far they've risen, how plain they are], by the
-// seconds since the ball let go, and since they were sent back
+// How the words come: up out of the deep of the fog, and down again when you've done with
+// them. As [how far they've risen, how plain they are], by the seconds since the ball let go, and since they were sent back
 const ease = (k: number) => 1 - (1 - Math.min(1, Math.max(0, k))) ** 3;
 const risen = (since: number, from: number, takes: number, sinking: number | null, still: boolean): [number, number] => {
   const k = (since - from) / takes;
@@ -101,13 +100,12 @@ export default function FortuneTeller() {
       void Promise.all([bar, new Promise((held) => window.setTimeout(held, TELLER_MS.breath))]).then(([drinks]) => {
         if (mine !== turn.current) return;
         const said = read(asked, drinks);
-        const [title, line] = [said.title, said.line].map((text) => text.replace(/'/g, "’"));
-        const answer = { ...said, title, line };
+        const answer = { ...said, title: said.title.replace(/'/g, "’") };
         teller.sure = answer.sure ? (answer.sure - 1) / 4 : 0.5;
         setReading(answer);
         inside.current = { reading: answer, since: performance.now(), sunk: null };
         go("telling");
-        if (answer.kind !== "care") sayAnswer(title, line);
+        if (answer.kind !== "care") sayAnswer(answer.title);
       });
     };
     const turns = turn;
@@ -191,31 +189,31 @@ export default function FortuneTeller() {
       told = still ? (telling ? 1 : 0) : near(told, telling && since > 0.15 ? 1 : 0, telling ? 5 : 2.5);
       burn = near(burn, telling ? 0.2 + teller.sure * 1.1 : c * 0.9, 6);
       if (!still) spin += dt * (0.16 + 5.2 * c * c + (telling ? 0.10 : 0));
-      const [title, line] = words ? [risen(since, 0.16, 1.15, sinking, still), risen(since, 0.62, 1.15, sinking, still)] : ([[0, 0], [0, 0]] as [number, number][]);
+      const title: [number, number] = words ? risen(since, 0.16, 1.15, sinking, still) : [0, 0];
 
       // (set again when there's something else to say, the ball's another size, or the letters have come)
-      const key = words ? [words.title, words.line, Math.round(teller.near), faces].join("|") : "";
+      const key = words ? [words.title, Math.round(teller.near), faces].join("|") : "";
       if (words && words.title !== lettered) {
         lettered = words.title;
-        void fetchLetters(words.title + words.line).then(() => (faces += 1), () => undefined);
+        void fetchLetters(words.title).then(() => (faces += 1), () => undefined);
       }
       if (words && key !== written && teller.near > 0) {
         written = key;
         const measure = ruler.getContext("2d");
         if (measure) {
-          const setting = setWords(measure, words.title, words.line, teller.near);
-          canvas.dataset.set = `${setting.answer.size.toFixed(0)}/${setting.line.size.toFixed(0)} ${setting.answer.lines.length}+${setting.line.lines.length}${setting.fits ? "" : " TOO BIG"}`;
-          it?.write((ctx, across) => drawWords(ctx, across, setting, teller.near, ["#f00", "#0f0"]));
+          const setting = setWords(measure, words.title, teller.near);
+          canvas.dataset.set = `${setting.size.toFixed(0)} ${setting.lines.length}${setting.fits ? "" : " TOO BIG"}`;
+          it?.write((ctx, across) => drawWords(ctx, across, setting, teller.near));
           if (flat) {
             canvas.width = canvas.height = 1024;
-            drawWords(flat, 1024, setting, teller.near, ["#ffffff", "#e8e0ff"]);
+            drawWords(flat, 1024, setting, teller.near);
           }
         }
       }
       if (flat) canvas.style.opacity = String(title[1]);
       // (at rest, with nothing in it, the fog's so slow that every other frame will do)
       odd = !odd;
-      if (odd && shown >= 1 && c === 0 && stir < 0.01 && title[1] <= 0 && line[1] <= 0) return;
+      if (odd && shown >= 1 && c === 0 && stir < 0.01 && title[1] <= 0) return;
       it?.draw(at.r * 2, {
         time: still ? 4 : (now / 1000) % 3600,
         spin,
@@ -226,7 +224,6 @@ export default function FortuneTeller() {
         away: Math.max(1.2, at.away),
         lean: [teller.lean.x, teller.lean.y],
         title,
-        line,
       });
       canvas.dataset.grade = String(it?.grade() ?? "flat");
     };
@@ -376,7 +373,7 @@ export default function FortuneTeller() {
       </div>
       {/* (the same, for whoever's having the page read to them) */}
       <p className="sr-only" role="status">
-        {phase === "telling" && reading ? `${reading.title}. ${reading.line}` : ""}
+        {phase === "telling" && reading ? reading.title : ""}
       </p>
 
       {/* (not with a phone's keyboard up: there's no room over her) */}
@@ -454,7 +451,7 @@ export default function FortuneTeller() {
         @keyframes fortune-point { from { transform: translateY(11px) } to { transform: translateY(0) } }
         @keyframes fortune-in { from { opacity: 0 } to { opacity: 1 } }
         .fortune-slip { animation: fortune-in 0.35s ease-out both }
-        .fortune-again { animation: fortune-in 0.4s ease-out 1.3s both }
+        .fortune-again { animation: fortune-in 0.4s ease-out 0.9s both }
         @media (prefers-reduced-motion: reduce) { .fortune-ring, .fortune-point { animation: none } }
       `}</style>
     </div>
