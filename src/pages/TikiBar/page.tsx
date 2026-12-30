@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import PixelArrow from "../../station/style/PixelArrow";
-import { dropPassageCover, passageCovered, uncoverPassage } from "../../station/tikiCover";
+import { coverPassage, dropPassageCover, passageCovered, uncoverPassage } from "../../station/tikiCover";
 import { usePetSave } from "../../station/things/PetSave";
 import { useSession } from "../PictoBox/api";
 import { useBar } from "./bar";
@@ -12,10 +12,9 @@ import { useBar } from "./bar";
 const TIKI_BAR_URL = (import.meta.env.VITE_TIKI_BAR_URL as string | undefined) || "https://sclondon.github.io/TikiBar/build/index.html?v=bb90835";
 const TIKI_BAR_ORIGIN = new URL(TIKI_BAR_URL).origin;
 
-// Come to by the station's passage, the station's last picture of it is still over this page
-// (station/tikiCover.ts), on its way into the light. How long that's worth watching at the least, how long
-// before the bar's own loading screen is better, and how long the game takes to draw what it's been told
-const PASSAGE_MS = 1700;
+// Come to by the station's passage, the light it ends in is still over this page
+// (station/tikiCover.ts). How long before the bar's own loading screen is better, and how long the game takes to
+// draw what it's been told
 const PASSAGE_LONGEST_MS = 3200;
 const DRAWN_MS = 350;
 
@@ -28,7 +27,16 @@ const IN_CABINET = window.parent !== window;
 export default function TikiBarPage() {
   const navigate = useNavigate();
   // (through the station's little door: back out of it, to where you were stood)
-  const fromStation = Boolean((useLocation().state as { fromStation?: boolean } | null)?.fromStation);
+  const came = useLocation().state as { fromStation?: boolean; byPassage?: boolean } | null;
+  const fromStation = Boolean(came?.fromStation);
+  const goBack = () => {
+    if (!fromStation) return navigate("/station");
+    if (!came?.byPassage || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return navigate(-1);
+    if (passageCovered("out") !== null) return; // (on the way)
+    // (up its passage again: into the light first)
+    coverPassage("out", true);
+    window.setTimeout(() => navigate(-1), 220);
+  };
   const session = useSession();
   const frame = useRef<HTMLIFrameElement>(null);
   // (every change goes up at once: there are few, and you may leave straight after)
@@ -39,16 +47,16 @@ export default function TikiBarPage() {
     // (the drinks are the last thing it waits for before it shows the bar)
     setAnswered(true);
   });
-  // The passage's picture fades off the bar, or if that's slow in coming, off the page the game loads behind
+  // The passage's light fades off the bar, or if that's slow in coming, off the page the game loads behind
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
-    const been = passageCovered();
+    const been = passageCovered("in");
     if (been === null || !(answered || loaded)) return;
-    const wait = window.setTimeout(uncoverPassage, answered ? Math.max(PASSAGE_MS - been, DRAWN_MS) : Math.max(PASSAGE_LONGEST_MS - been, 0));
+    const wait = window.setTimeout(uncoverPassage, answered ? DRAWN_MS : Math.max(PASSAGE_LONGEST_MS - been, 0));
     return () => window.clearTimeout(wait);
   }, [answered, loaded]);
   // (left before that: it's not for wherever you've gone. The path's asked as React puts a page up twice while developing)
-  useEffect(() => () => void window.setTimeout(() => window.location.pathname !== "/tiki-bar" && dropPassageCover()), []);
+  useEffect(() => () => void window.setTimeout(() => window.location.pathname !== "/tiki-bar" && dropPassageCover("in")), []);
   const who = session?.user.id ?? "";
   const whoNow = useRef(who);
   whoNow.current = who;
@@ -89,7 +97,7 @@ export default function TikiBarPage() {
       {!IN_CABINET && (
         <button
           type="button"
-          onClick={() => (fromStation ? navigate(-1) : navigate("/station"))}
+          onClick={goBack}
           aria-label="Back to the station"
           title="Back"
           className="absolute left-2 z-10 flex min-h-11 items-center p-1 opacity-80 transition hover:opacity-100 active:translate-y-px md:left-3"
