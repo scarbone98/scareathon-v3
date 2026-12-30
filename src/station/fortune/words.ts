@@ -1,5 +1,5 @@
-// The words in the ball, set for a round page: the answer as big as goes, and under it what she says of
-// it. In Cormorant Upright (the SIL Open Font Licence), smooth and a little strange, and all of its
+// The words in the ball, set for a round page: one phrase, as big as goes. In
+// Cormorant Upright (the SIL Open Font Licence), smooth and a little strange, and all of its
 // letters plain to read. It comes with her, not with the station, in pieces by alphabet, so only what's
 // needed's fetched; what it hasn't got is the next face's along.
 export const FACE = '"Cormorant Upright", "IM Fell English", Georgia, "Times New Roman", serif';
@@ -18,10 +18,14 @@ export async function fetchLetters(text: string) {
   await document.fonts?.load(`600 40px "Cormorant Upright"`, text);
 }
 
-export type Setting = { answer: { size: number; lines: string[] }; line: { size: number; lines: string[] }; fits: boolean };
+export type Setting = { size: number; lines: string[]; fits: boolean };
 
-const LEAD = { answer: 1.02, line: 1.1 };
-const GAP = 0.42; // between the two, by the answer's size
+// By the letters' size: from line to line, a capital's height, and how far a "y" hangs down
+const LEAD = 0.98;
+const [CAPITAL, TAIL] = [0.63, 0.24];
+// How far down the first line stands, for the whole to be in the middle by eye: from the top of its
+// capitals to the foot of the last line, tails or no
+const first = (size: number, lines: number) => (size * (CAPITAL - (lines - 1) * LEAD)) / 2;
 
 function broken(ctx: CanvasRenderingContext2D, text: string, across: number, anywhere: boolean): string[] | null {
   const lines: string[] = [];
@@ -61,57 +65,35 @@ function balanced(ctx: CanvasRenderingContext2D, text: string, across: number, a
 }
 
 // `r`: how far across half the ball is on the page, in its pixels. Sizes are in them too
-export function setWords(ctx: CanvasRenderingContext2D, answer: string, line: string, r: number): Setting {
-  const reach = r * 0.87;
-  let last: Setting | null = null;
+export function setWords(ctx: CanvasRenderingContext2D, phrase: string, r: number): Setting {
+  const reach = r * 0.84;
+  let last: Setting = { size: 19, lines: [phrase], fits: false };
   for (const anywhere of [false, true])
-    for (let size = Math.min(r * 0.42, 80); size >= 19; size -= Math.max(0.5, size * 0.035)) {
-      const small = Math.min(28, Math.max(18, Math.min(size * 0.56, r * 0.142)));
+    for (let size = Math.min(r * 0.54, 130); size >= 19; size -= Math.max(0.5, size * 0.035)) {
+      ctx.font = `600 ${size}px ${FACE}`;
       for (const across of [1.5, 1.32, 1.62, 1.14]) {
-        ctx.font = `600 ${size}px ${FACE}`;
-        const big = balanced(ctx, answer, across * r, anywhere);
-        if (!big) continue;
-        const widths = big.map((each) => ctx.measureText(each).width);
-        ctx.font = `600 ${small}px ${FACE}`;
-        const under = balanced(ctx, line, Math.min(across, 1.36) * r, true) ?? [line];
-        widths.push(...under.map((each) => ctx.measureText(each).width));
-        const heights = [...big.map(() => size * LEAD.answer), ...under.map(() => small * LEAD.line)];
-        const tall = heights.reduce((sum, each) => sum + each, 0) + size * GAP;
+        const lines = balanced(ctx, phrase, across * r, anywhere);
+        if (!lines) continue;
         // Every line's corners are in the round of it
-        let y = -tall / 2;
-        const inside = heights.every((h, i) => {
-          if (i === big.length) y += size * GAP;
-          const [top, foot] = [y + h * 0.12, y + h * 0.9];
-          y += h;
-          return Math.hypot(widths[i] / 2, Math.max(Math.abs(top), Math.abs(foot))) <= reach;
+        const fits = lines.every((each, i) => {
+          const y = first(size, lines.length) + i * size * LEAD;
+          return Math.hypot(ctx.measureText(each).width / 2, Math.max(Math.abs(y - size * CAPITAL), Math.abs(y + size * TAIL))) <= reach;
         });
-        last = { answer: { size, lines: big }, line: { size: small, lines: under }, fits: inside };
-        if (inside) return last;
+        last = { size, lines, fits };
+        if (fits) return last;
       }
     }
-  return last ?? { answer: { size: 17, lines: [answer] }, line: { size: 17, lines: [line] }, fits: false };
+  return last;
 }
 
-// Onto a square that's the ball's: the answer in one colour and her line in another
-export function drawWords(ctx: CanvasRenderingContext2D, across: number, setting: Setting, r: number, colours: [string, string]) {
-  const { answer, line } = setting;
+// Onto a square that's the ball's, in white
+export function drawWords(ctx: CanvasRenderingContext2D, across: number, { size, lines }: Setting, r: number) {
   ctx.save();
   ctx.scale(across / (2 * r), across / (2 * r));
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
-  let y = r - (answer.lines.length * answer.size * LEAD.answer + answer.size * GAP + line.lines.length * line.size * LEAD.line) / 2;
-  ctx.font = `600 ${answer.size}px ${FACE}`;
-  ctx.fillStyle = colours[0];
-  answer.lines.forEach((each) => {
-    ctx.fillText(each, r, y + answer.size * 0.78);
-    y += answer.size * LEAD.answer;
-  });
-  y += answer.size * GAP;
-  ctx.font = `600 ${line.size}px ${FACE}`;
-  ctx.fillStyle = colours[1];
-  line.lines.forEach((each) => {
-    ctx.fillText(each, r, y + line.size * 0.82);
-    y += line.size * LEAD.line;
-  });
+  ctx.font = `600 ${size}px ${FACE}`;
+  ctx.fillStyle = "#fff";
+  lines.forEach((each, i) => ctx.fillText(each, r, r + first(size, lines.length) + i * size * LEAD));
   ctx.restore();
 }

@@ -18,7 +18,7 @@ precision highp float;
 varying vec2 at;
 uniform sampler2D noise; uniform sampler2D words;
 uniform float time, spin, stir, told, burn, flash, away, fine;
-uniform vec2 lean, title, line; // (how far each has risen, 0 to 1, and how plain it is)
+uniform vec2 lean, title; // (title: how far it's risen, 0 to 1, and how plain it is)
 #define STEPS ${steps}
 #define LEANT mat2(0.848, -0.530, 0.530, 0.848)
 float grain(vec3 p) {
@@ -37,19 +37,19 @@ float stars(vec2 p, float size) {
   return step(0.62, h) * twinkle * (exp(-l * l * size) + 0.12 * exp(-l * 9.0));
 }
 // The words as they are at some depth: x, the letters; y, the light round them
-vec2 lettering(vec3 enters, vec3 ray, float tn, vec2 how, float which) {
+vec2 lettering(vec3 enters, vec3 ray, float tn, vec2 how) {
   if (how.y < 0.003) return vec2(0.0);
   float rise = how.x, deep = mix(-0.92, 0.34, rise);
   vec2 q = (enters + ray * ((deep - enters.z) / ray.z)).xy / ((away - 0.34) * tn);
   q /= mix(0.42, 1.0, rise);
   q.y += (1.0 - rise) * 0.42;                                    // (up from below)
-  q += vec2(sin(time * 0.61 + which), cos(time * 0.47 + which)) * 0.009;     // (adrift)
+  q += vec2(sin(time * 0.61), cos(time * 0.47)) * 0.009;     // (adrift)
   q += (vec2(grain(vec3(q * 3.0, time * 0.5)), grain(vec3(q * 3.0 + 9.0, time * 0.5))) - 0.5) * (0.30 * (1.0 - rise) + 0.006);
   q *= 1.0 + 0.055 * dot(q, q);                                  // (curved, as if on the inside of it)
   vec2 uv = q * 0.5 + 0.5;
   if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return vec2(0.0);
   vec4 sharp = texture2D(words, uv, (1.0 - rise) * 6.0 - 0.6), soft = texture2D(words, uv, 3.8), wide = texture2D(words, uv, 5.2);
-  return how.y * (which < 0.5 ? vec2(sharp.r, soft.r * 0.8 + wide.r) : vec2(sharp.g, soft.g * 0.8 + wide.g));
+  return how.y * vec2(sharp.r, soft.r * 0.8 + wide.r);
 }
 void main() {
   float r = length(at);
@@ -65,9 +65,9 @@ void main() {
   vec3 into = refract(ray, n, 0.80);
   float through = -2.0 * dot(n, into);
 
-  vec2 big = lettering(n, ray, tn, title, 0.0), small = lettering(n, ray, tn, line, 1.0);
-  float letters = min(1.0, big.x + small.x), light = big.y + small.y;
-  float stood = mix(-0.92, 0.34, max(title.x * step(0.003, title.y), line.x * step(0.003, line.y)));
+  vec2 phrase = lettering(n, ray, tn, title);
+  float letters = min(1.0, phrase.x), light = phrase.y;
+  float stood = mix(-0.92, 0.34, title.x * step(0.003, title.y));
   float page = told * (1.0 - smoothstep(0.62, 0.98, r));          // (where there's reading to be done)
 
   float stride = through / float(STEPS);
@@ -152,7 +152,6 @@ export type GlassLook = {
   away: number; // the eye's distance, in the ball's own radii
   lean: [number, number];
   title: [number, number]; // how far it's risen, and how plain it is
-  line: [number, number];
 };
 
 const LETTERS = 1024; // the words' picture, across the whole of the ball
@@ -256,16 +255,14 @@ export function createGlass(canvas: HTMLCanvasElement, most: number) {
   return {
     grade: () => grade,
     lost: () => gl.isContextLost(),
-    // `paint` draws them: the answer in red, her line in green, on a square that's the ball's
+    // `paint` draws them, in white, on a square that's the ball's
     write: (paint: (ctx: CanvasRenderingContext2D, across: number) => void) => {
       const ctx = sheet.getContext("2d");
       if (!ctx) return;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.fillStyle = "#000";
       ctx.fillRect(0, 0, LETTERS, LETTERS);
-      ctx.globalCompositeOperation = "lighter";
       paint(ctx, LETTERS);
-      ctx.globalCompositeOperation = "source-over";
       gl.activeTexture(gl.TEXTURE1);
       gl.bindTexture(gl.TEXTURE_2D, letters);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
@@ -292,7 +289,7 @@ export function createGlass(canvas: HTMLCanvasElement, most: number) {
       gl.uniform1i(it.where("words"), 1);
       (["time", "spin", "stir", "told", "burn", "flash", "away"] as const).forEach((name) => gl.uniform1f(it.where(name), look[name]));
       gl.uniform1f(it.where("fine"), 2 / wanted);
-      (["lean", "title", "line"] as const).forEach((name) => gl.uniform2f(it.where(name), look[name][0], look[name][1]));
+      (["lean", "title"] as const).forEach((name) => gl.uniform2f(it.where(name), look[name][0], look[name][1]));
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     },
     dispose: () => gl.getExtension("WEBGL_lose_context")?.loseContext(),

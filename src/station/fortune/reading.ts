@@ -7,13 +7,12 @@
 export type Kind = "yesno" | "choice" | "when" | "drink" | "general" | "care";
 export type Reading = {
   kind: Kind;
-  title: string; // what comes up in the ball: a word or two
-  line: string; // and what she says of it, under it
+  title: string; // what comes up in the ball: one phrase, and nothing under it
   sure?: number; // 1 to 5, for a yes, a no or a not yet: how brightly the ball burns
 };
 
-// What's on the Tiki Bar (one bar, for everybody: src/pages/TikiBar/bar.ts), or null if she couldn't see
-export type Bar = { name: string; rating: number }[] | null;
+// The names of what's on the Tiki Bar (one bar, for everybody: src/pages/TikiBar/bar.ts), or null if she couldn't see
+export type Bar = string[] | null;
 
 export type Dice = () => number; // 0 up to 1, as Math.random
 
@@ -119,101 +118,65 @@ export function kindOf(asked: string): Kind {
 
 const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-// How she puts it, by how sure she is (1 to 5)
-const SURE: Record<"yes" | "no" | "notyet", [string[], string[], string[]]> = {
-  yes: [
-    ["Just about.", "By a whisker.", "I had to squint.", "The mist was thick."],
-    ["The mist cleared.", "It leans your way.", "More light than dark.", "I looked twice."],
-    ["No mist at all.", "Clear to the bottom.", "I have seldom seen it plainer.", "The candle stood up straight."],
-  ],
-  no: [
-    ["But only just.", "A small no.", "I had to squint.", "The mist was thick."],
-    ["The mist closed over.", "It leans away from you.", "More dark than light.", "I looked twice."],
-    ["Not a glimmer.", "Clear to the bottom, and empty.", "The ball went cold.", "The candle ducked."],
-  ],
-  notyet: [
-    ["It may still turn.", "Something is moving in there.", "I had to squint.", "The mist was thick."],
-    ["It is on its way.", "Something comes first.", "Half of it is there.", "I looked twice."],
-    ["It is coming. It is not here.", "The door is shut, not locked.", "Too early, plainly.", "I saw it, a long way off."],
-  ],
+// How she puts it, by how sure she is (1 to 5). Each can only be taken one way
+const SAID: Record<"yes" | "no" | "notyet", string[][]> = {
+  yes: [["Yes, just barely", "Yes, by a hair"], ["Probably yes", "Most likely, yes"], ["Yes"], ["Yes, indeed", "Certainly"], ["Without a doubt", "Definitely yes"]],
+  no: [["No, but only just", "Just barely no"], ["Probably not", "Most likely not"], ["No"], ["Certainly not", "No, I'm afraid"], ["Not a chance", "Absolutely not"]],
+  notyet: [["Not quite yet", "Not just yet"], ["Not yet, but soon"], ["Not yet"], ["Not for a while"], ["Far too soon", "Not yet. Be patient"]],
 };
-const AFTER: Record<"yes" | "no" | "notyet", string[]> = {
-  yes: ["Go on, then.", "Don't dawdle.", "Mind how you go.", "Wear good shoes.", "Say thank you.", "You knew that."],
-  no: ["Leave it be.", "Keep your coat on.", "There are other doors.", "Don't sulk.", "You knew that.", "Sleep on it."],
-  notyet: ["Wait.", "Ask me again.", "Finish what's on your plate.", "Keep your hands busy.", "Let it come to you.", "Sit down a while."],
-};
-
-const CHOICE_LINES = ["The other was only smoke.", "It came up first, and stayed.", "The candle leaned that way.", "I would not argue with it.", "You were hoping I'd say that.", "You were hoping I wouldn't say that.", "It was close."];
-const CHOICE_MANY = ["The rest were only smoke.", "It came up first, and stayed.", "The candle leaned that way.", "I would not argue with it.", "The others sank.", "It was close."];
 
 const GENERAL_THOUGHT = [
   // (a question only thought is mostly a yes or a no)
-  ["Yes", "It came up smiling."],
-  ["Oh, yes", "You needn't have whispered."],
-  ["It looks well", "Leave it to cook."],
-  ["Very likely", "Don't tell anyone yet."],
-  ["No", "I'm sorry. I did look."],
-  ["I doubt it", "The ball does too."],
-  ["Better not", "Think of something else."],
-  ["Not this time", "There will be another."],
-  ["Cloudy", "Think it louder."],
-  ["Ask again", "Something got in the way."],
-  ["It's up to you", "I only see what you'd do anyway."],
-  ["Soon", "Keep your shoes by the door."],
-] as const;
+  ...["Yes", "Oh, yes", "It looks good", "Very likely"],
+  ...["No", "I doubt it", "Better not", "Not this time"],
+  ...["Too cloudy to tell", "Ask again", "It's up to you", "Soon"],
+];
 const GENERAL_ASKED = [
-  ["The first one", "The one you thought of before you asked."],
-  ["Look closer", "It is nearer than you left it."],
-  ["Somebody knows", "They are waiting to be asked."],
-  ["The long way", "It is long for a reason."],
-  ["Less than you fear", "And a little more than you'd like."],
-  ["Start small", "The rest follows, like ducks."],
-  ["You already know", "You wanted to hear it in the dark."],
-  ["Something old", "Look in a drawer."],
-  ["Let it go", "It will find its own way home."],
-  ["Follow the noise", "Quietly."],
-  ["Ask a friend", "The one who laughs."],
-  ["The odd one", "It usually is."],
-] as const;
+  "Look closer",
+  "Somebody knows",
+  "Take the long way",
+  "Less than you fear",
+  "Start small",
+  "You already know",
+  "Look to the past",
+  "Let it go",
+  "Trust your instincts",
+  "Ask a friend",
+  "Give it time",
+];
 
-// (for somebody in trouble: no answer that could be taken for one, and somebody to turn to)
-const NOT_FOR_THE_BALL = [
-  ["The mist won't say", "Stay a while. Tell someone who loves you."],
-  ["All I see is you", "Don't sit with this one alone. Call somebody."],
-  ["It's too dark to read", "Stay here by the candle, and talk to someone."],
-] as const;
+// (for somebody in trouble: nothing that could be taken for an answer, and somebody to turn to)
+const NOT_FOR_THE_BALL = "Talk to someone who loves you";
 
 // A time, in the shape it was asked for
-function whenever(q: string, dice: Dice, now: Date): [string, string] {
+function whenever(q: string, dice: Dice, now: Date): string {
   const n = (from: number, to: number) => from + Math.floor(dice() * (to - from + 1));
   const many = (count: number, unit: string) => `${count} ${unit}${count === 1 ? "" : "s"}`;
   const day = (ahead: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + ahead);
   const weekday = (ahead: number) => day(ahead).toLocaleDateString("en-US", { weekday: "long" });
   const month = (ahead: number) => new Date(now.getFullYear(), now.getMonth() + ahead, 1).toLocaleDateString("en-US", { month: "long" });
-  const line = pick(["Give or take.", "I'd set a clock by it.", "Be ready a little before.", "Not a minute sooner.", "It was written very small.", "Keep that day clear.", "You'll know it when it comes."], dice);
-  const small = pick(["Give or take.", "I'd set a clock by it.", "Be ready a little before.", "It was written very small.", "You'll know it when it comes."], dice);
   const hour = () => `${n(1, 12)}:${pick(["00", "10", "15", "20", "30", "40", "45"], dice)}`;
-  if (/\bhow long\b/i.test(q)) return [cap(pick([many(n(2, 9), "day"), many(n(1, 11), "week"), many(n(2, 11), "month"), many(n(1, 7), "year"), many(n(10, 50), "minute"), many(n(2, 9), "hour")], dice)), pick(["Give or take.", "It will feel like longer.", "It will feel like less.", "Bring something to read."], dice)];
-  if (/^when(?:'d| did| was| were| had)\b/i.test(q)) return [pick([`${many(n(2, 11), "month")} ago`, `${many(n(2, 9), "year")} ago`, `Last ${month(-n(1, 11))}`, "Before you noticed", "On a wet day"], dice), pick(["Give or take.", "It was written very small.", "Nobody wrote it down."], dice)];
-  if (/\b(?:what|which) year\b/i.test(q)) return [String(now.getFullYear() + n(1, 9)), line];
-  if (/\b(?:what|which) month\b/i.test(q)) return [month(n(1, 12)), line];
-  if (/\b(?:what|which) (?:day|date|night)\b/i.test(q)) return [weekday(n(1, 7)), line];
-  if (/\bweekend\b/i.test(q) && !/^when\b/i.test(q)) return [pick(["This weekend", "The weekend after", "In three weekends"], dice), line];
-  if (/\bwhat time\b/i.test(q) || /\b(?:tonight|today|this (?:morning|afternoon|evening))\b/i.test(q)) return [/\bwhat time\b/i.test(q) && dice() < 0.75 ? `At ${hour()}` : pick([`At ${hour()}`, "Within the hour", "Before you've finished yawning", "Later than you'd like", `In ${many(n(2, 5), "hour")}`], dice), small];
+  if (/\bhow long\b/i.test(q)) return cap(pick([many(n(2, 9), "day"), many(n(1, 11), "week"), many(n(2, 11), "month"), many(n(1, 7), "year"), many(n(10, 50), "minute"), many(n(2, 9), "hour")], dice));
+  if (/^when(?:'d| did| was| were| had)\b/i.test(q)) return pick([`${many(n(2, 11), "month")} ago`, `${many(n(2, 9), "year")} ago`, `Last ${month(-n(1, 11))}`, "Not long ago", "Long ago"], dice);
+  if (/\b(?:what|which) year\b/i.test(q)) return String(now.getFullYear() + n(1, 9));
+  if (/\b(?:what|which) month\b/i.test(q)) return month(n(1, 12));
+  if (/\b(?:what|which) (?:day|date|night)\b/i.test(q)) return weekday(n(1, 7));
+  if (/\bweekend\b/i.test(q) && !/^when\b/i.test(q)) return pick(["This weekend", "Next weekend", "In three weekends"], dice);
+  if (/\bwhat time\b/i.test(q) || /\b(?:tonight|today|this (?:morning|afternoon|evening))\b/i.test(q)) return /\bwhat time\b/i.test(q) && dice() < 0.75 ? `At ${hour()}` : pick([`At ${hour()}`, "Within the hour", "Any minute now", "Later than you'd like", `In ${many(n(2, 5), "hour")}`], dice);
   return pick(
     [
-      () => [`On ${weekday(n(2, 7))}`, line],
-      () => [`${weekday(n(2, 7))}, after dark`, line],
-      () => [`In ${many(n(2, 9), "week")}`, line],
-      () => [`In ${many(n(2, 11), "month")}`, line],
-      () => [`In ${many(n(2, 6), "day")}`, line],
-      () => [`Before ${month(n(2, 6))}`, line],
-      () => [`In ${month(n(2, 11))}`, line],
-      () => [`Not until ${now.getFullYear() + n(1, 3)}`, "Find something to do meanwhile."],
-      () => ["Tomorrow", "Go to bed early."],
-      () => ["Sooner than you'd like", "Tidy up."],
-      () => ["When you stop looking", "It's shy."],
-    ] as (() => [string, string])[],
+      () => `On ${weekday(n(2, 7))}`,
+      () => `${weekday(n(2, 7))}, after dark`,
+      () => `In ${many(n(2, 9), "week")}`,
+      () => `In ${many(n(2, 11), "month")}`,
+      () => `In ${many(n(2, 6), "day")}`,
+      () => `Before ${month(n(2, 6))}`,
+      () => `In ${month(n(2, 11))}`,
+      () => `Not until ${now.getFullYear() + n(1, 3)}`,
+      () => "Tomorrow",
+      () => "Sooner than you'd like",
+      () => "When you stop looking",
+    ],
     dice
   )();
 }
@@ -224,34 +187,18 @@ const CLASSICS = ["Mai Tai", "Zombie", "Painkiller", "Jungle Bird", "Navy Grog",
 export function read(asked: string, bar: Bar, dice: Dice = Math.random, now = new Date()): Reading {
   const q = tidy(asked);
   const kind = kindOf(asked);
-  if (kind === "care") {
-    const [title, line] = pick(NOT_FOR_THE_BALL, dice);
-    return { kind, title, line };
-  }
-  if (kind === "choice") {
-    const from = options(q)!;
-    const chosen = cap(pick(from, dice));
-    return { kind, title: chosen, line: pick(from.length > 2 ? CHOICE_MANY : CHOICE_LINES, dice) };
-  }
-  if (kind === "drink") {
-    // (an empty list is the bar as it opens, with its starters on it)
-    const { name, rating } = pick(bar?.length ? bar : CLASSICS.map((name) => ({ name, rating: 0 })), dice);
-    const line = !bar ? "I couldn't see the bar just now, but nobody minds one of these." : rating >= 4 ? pick(["It's well marked, that one.", "It has the stars for it."], dice) : rating > 0 && rating < 3 ? "It's marked low. Give it another chance." : pick(["It's on the bar next door.", "Next door, off the shelf.", "It's written down for a reason."], dice);
-    return { kind, title: name, line };
-  }
-  if (kind === "when") {
-    const [title, line] = whenever(q, dice, now);
-    return { kind, title, line };
-  }
+  if (kind === "care") return { kind, title: NOT_FOR_THE_BALL };
+  if (kind === "choice") return { kind, title: cap(pick(options(q)!, dice)) };
+  // (an empty list is the bar as it opens, with its starters on it; they do as well if she couldn't see it)
+  if (kind === "drink") return { kind, title: pick(bar?.length ? bar : CLASSICS, dice) };
+  if (kind === "when") return { kind, title: whenever(q, dice, now) };
   if (kind === "yesno") {
     // (whether a thing is so, or was, can't be "not yet")
     const already = /^(?:is|are|was|were|am|did|does|do|has|have|had|isn't|aren't|wasn't|weren't|didn't|doesn't|don't|hasn't|haven't)\b/i.test(q) && !/\bgoing to\b|\bever\b|\bever going\b/i.test(q);
     const roll = dice();
     const said = already ? (roll < 0.5 ? "yes" : "no") : roll < 0.4 ? "yes" : roll < 0.8 ? "no" : "notyet";
     const sure = 1 + Math.floor(dice() * 5);
-    const title = { yes: "Yes", no: "No", notyet: "Not yet" }[said];
-    return { kind, title, sure, line: `${pick(SURE[said][sure < 3 ? 0 : sure < 5 ? 1 : 2], dice)} ${pick(AFTER[said], dice)}` };
+    return { kind, title: pick(SAID[said][sure - 1], dice), sure };
   }
-  const [title, line] = pick<readonly [string, string]>(q ? GENERAL_ASKED : GENERAL_THOUGHT, dice);
-  return { kind, title, line };
+  return { kind, title: pick(q ? GENERAL_ASKED : GENERAL_THOUGHT, dice) };
 }
