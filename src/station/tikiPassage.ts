@@ -4,24 +4,31 @@ import {
   BufferGeometry,
   CanvasTexture,
   CatmullRomCurve3,
+  Color,
+  CustomBlending,
   CylinderGeometry,
   Float32BufferAttribute,
   Group,
   Mesh,
   MeshBasicMaterial,
+  OneFactor,
+  OneMinusSrcAlphaFactor,
   PlaneGeometry,
   Quaternion,
   RepeatWrapping,
   SRGBColorSpace,
+  SrcAlphaFactor,
   Texture,
   Vector3,
+  ZeroFactor,
   type Material,
 } from "three";
+import { PASSAGE_LIGHT } from "./tikiCover.ts";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 // The passage behind the carved tiki on the flyer stand's left cupboard, down to the Tiki Bar: in
 // through the cupboard, out through the wall behind it, then lower and roomier than any cupboard,
-// between split bamboo and woven mats under lashed bamboo ribs, to a bend with the bar's light round it.
+// between split bamboo and woven mats under lashed bamboo ribs, round a bend to where the bar's light fills the far end.
 // Everything's in the stand's own space (metres, from its foot; -z is into the wall).
 //
 // How it's behind a cupboard 40 cm deep with a wall at its back: nothing has a hole cut in it. The
@@ -49,7 +56,7 @@ const SECTIONS = [
   [-0.22, -0.95, -4.3, 1.35, 1.46],
   [0.25, -1, -5.1, 1.4, 1.5],
   [1.1, -1, -5.55, 1.4, 1.5],
-  [2.3, -1, -5.6, 1.4, 1.5],
+  [2.25, -1, -5.6, 1.4, 1.5],
 ];
 const LAST = SECTIONS.length - 1;
 const FLOOR_LINE = new CatmullRomCurve3(SECTIONS.map(([x, y, z]) => new Vector3(x, y, z)), false, "centripetal");
@@ -67,20 +74,44 @@ function sectionAt(at: number) {
   return { middle, ahead, right: ahead.clone().cross(UP), w: size(3), h: size(4) };
 }
 
-// The way your eyes go, from in front of the doorway to short of the bend, and what they're on
+// The way your eyes go: from in front of the doorway, down it, round the bend and up to the light the
+// far end is full of. (The last point's past the end: what's looked at is always some way on)
 const EYES = new CatmullRomCurve3(
-  [[-0.35, 0.37, 0.72], [-0.35, 0.36, 0.2], [-0.35, 0.33, -0.35], [-0.35, 0.29, -0.85], [-0.35, 0.18, -1.7], [-0.36, -0.02, -2.6], [-0.38, -0.16, -3.45]].map(([x, y, z]) => new Vector3(x, y, z))
+  [[-0.35, 0.37, 0.72], [-0.35, 0.36, 0.2], [-0.35, 0.33, -0.35], [-0.35, 0.29, -0.85], [-0.35, 0.18, -1.7], [-0.35, -0.02, -2.6], [-0.33, -0.17, -3.4], [-0.2, -0.24, -4.15], [0.2, -0.25, -4.9], [0.9, -0.25, -5.4], [1.75, -0.25, -5.57], [3.4, -0.25, -5.64]].map(([x, y, z]) => new Vector3(x, y, z)),
+  false,
+  "centripetal"
 );
-const EYES_ON = new CatmullRomCurve3([[-0.35, 0.3, -1.2], [-0.35, 0, -2.6], [-0.25, -0.25, -4], [0.62, -0.36, -5.2]].map(([x, y, z]) => new Vector3(x, y, z)));
-// `k`: 0 in front of the doorway, 1 as far as the station goes
-export function passagePose(k: number) {
-  const eye = EYES.getPointAt(k);
-  const on = EYES_ON.getPoint(k).sub(eye);
+EYES.arcLengthDivisions = 600;
+const LONG = EYES.getLength();
+const AHEAD = 1.15 / LONG;
+// (as near to the light as fills the widest screen with it)
+const END_X = SECTIONS[LAST][0] - 0.42;
+let end = 1;
+while (EYES.getPointAt(end).x > END_X) end -= 0.002;
+const passagePose = (k: number) => {
+  const eye = EYES.getPointAt(k * end);
+  const on = EYES.getPointAt(Math.min(k * end + AHEAD, 1)).sub(eye);
   return { x: eye.x, y: eye.y, z: eye.z, yaw: Math.atan2(-on.x, -on.z), pitch: Math.atan2(on.y, Math.hypot(on.x, on.z)) };
+};
+// The whole trip from wherever you stand, in one go: over to the doorway and, before that's done,
+// on in, then steadily all the way (so there's no stopping at the door, nor at the end). `t`: seconds
+export const TRIP = 3.1;
+const SET_OFF = 0.4;
+const PICKING_UP = 0.4;
+type Pose = { x: number; y: number; z: number; yaw: number; pitch: number };
+export function tripPose(from: Pose, t: number): Pose {
+  const s = Math.min(1, t / 0.85);
+  const over = s * s * (3 - 2 * s);
+  const gone = Math.max(0, t - SET_OFF);
+  const k = (gone < PICKING_UP ? (gone * gone) / (2 * PICKING_UP) : gone - PICKING_UP / 2) / (TRIP - SET_OFF - PICKING_UP / 2);
+  const to = passagePose(Math.min(1, k));
+  const turn = Math.atan2(Math.sin(to.yaw - from.yaw), Math.cos(to.yaw - from.yaw));
+  const mix = (a: number, b: number) => a + (b - a) * over;
+  return { x: mix(from.x, to.x), y: mix(from.y, to.y), z: mix(from.z, to.z), yaw: from.yaw + turn * over, pitch: mix(from.pitch, to.pitch) };
 }
 
 // The torches, on the ribs (which rib, which side), and the bar's own light, round the bend
-const RIBS = [2.55, 3.05, 3.5, 3.95, 4.45, 4.95, 5.5, 6.1, 6.75, 7.4];
+const RIBS = [2.55, 3.05, 3.5, 3.95, 4.45, 4.95, 5.5, 6.1, 6.75, 7.4, 8.1, 8.95];
 const TORCHES: [number, 1 | -1][] = [[2, -1], [5, 1]];
 const WARM = [1, 0.6, 0.26];
 type Glow = { at: Vector3; power: number; reach: number };
@@ -93,8 +124,11 @@ function lightOn(at: Vector3, normal: Vector3, glows: Glow[]) {
     const facing = 0.35 + 0.65 * Math.max(0, normal.dot(to) / Math.max(far, 0.001));
     lit += (glow.power * facing) / (1 + (far / glow.reach) ** 2);
   });
+  lit = 2 * (1 - Math.exp(-lit / 2)); // (never so bright it goes yellow)
   return [0.1 + lit * WARM[0], 0.075 + lit * WARM[1], 0.06 + lit * WARM[2]];
 }
+// How far everything's lost in the light, on the way up to the far end: 0 not at all, 1 there's only light
+const lost = (x: number) => Math.min(1, Math.max(0, 1 - (SECTIONS[LAST][0] - 0.05 - x) / 2.1)) ** 1.5;
 function bakeLight(geometry: BufferGeometry, glows: Glow[]) {
   const position = geometry.attributes.position;
   const normal = geometry.attributes.normal;
@@ -103,6 +137,16 @@ function bakeLight(geometry: BufferGeometry, glows: Glow[]) {
     colours.push(...lightOn(new Vector3().fromBufferAttribute(position, i), new Vector3().fromBufferAttribute(normal, i), glows));
   geometry.setAttribute("color", new Float32BufferAttribute(colours, 3));
   return geometry;
+}
+// ...and the light it's lost in, to be laid over the same shapes
+function inLight(geometry: BufferGeometry) {
+  const { r, g, b } = new Color(PASSAGE_LIGHT);
+  const position = geometry.attributes.position;
+  const colours: number[] = [];
+  for (let i = 0; i < position.count; i += 1) colours.push(r, g, b, lost(position.getX(i)));
+  const same = geometry.clone();
+  same.setAttribute("color", new Float32BufferAttribute(colours, 4));
+  return same;
 }
 
 // ---- The pictures: small, like the rest of the station's (seeded, so they're the same every visit)
@@ -295,7 +339,8 @@ export function buildTikiPassage(glow: Texture) {
   });
   const glows: Glow[] = [
     ...flames.map(({ at }) => ({ at: at.clone().add(new Vector3(0, 0.05, 0)), power: 1.5, reach: 0.42 })),
-    { at: new Vector3(1.05, -0.25, -5.25), power: 3.4, reach: 1.05 },
+    { at: new Vector3(2.1, -0.25, -5.58), power: 5, reach: 0.9 },
+    { at: new Vector3(1.0, -0.25, -5.3), power: 3.6, reach: 1.05 }, // (and what of it's thrown about the bend)
     { at: new Vector3(-0.35, 0.4, -0.75), power: 0.55, reach: 0.6 }, // (what of all that reaches the doorway)
   ];
 
@@ -331,16 +376,25 @@ export function buildTikiPassage(glow: Texture) {
   for (let i = 0; i < drops.attributes.position.count; i += 1) bright.push(1.1, 0.86, 0.5);
   drops.setAttribute("color", new Float32BufferAttribute(bright, 3));
 
-  // (the far end's never in sight from where you're taken, but it's shut off all the same)
-  add(bakeLight(floorStrip(), glows), flat(floorPicture()), -20);
-  add(bakeLight(mergeGeometries([wallStrip(-1), wallStrip(1)]), glows), flat(wallPicture()), -20);
-  add(bakeLight(roofStrip(), glows), flat(roofPicture()), -20);
+  const [floor, walls, roof] = [floorStrip(), mergeGeometries([wallStrip(-1), wallStrip(1)]), roofStrip()].map((each) => bakeLight(each, glows));
+  add(floor, flat(floorPicture()), -20);
+  add(walls, flat(wallPicture()), -20);
+  add(roof, flat(roofPicture()), -20);
+  const haze = mergeGeometries([floor, walls, roof, bamboo].map(inLight));
+  // (blended by hand, so it's still drawn with the solid things)
+  const over = { blending: CustomBlending, blendSrc: SrcAlphaFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor } as const;
+  add(haze, new MeshBasicMaterial({ vertexColors: true, ...over, depthWrite: false, fog: false }), -19);
   add(mergeGeometries([bamboo, drops]), flat(polePicture()), -20);
 
-  // The glows: round each flame, and what fills the bend
+  // The far end: nothing but light, one flat colour, which the page's cover takes up from (tikiCover.ts)
+  const far = sectionAt(LAST);
+  const light = new PlaneGeometry(far.w * 1.1, far.h * 1.1).rotateY(-Math.PI / 2);
+  light.translate(far.middle.x, far.middle.y + far.h / 2, far.middle.z);
+  add(light, new MeshBasicMaterial({ color: PASSAGE_LIGHT, fog: false }), -20);
+
+  // The glows round the flames
   const halos = mergeGeometries([
     ...flames.map(({ at }) => new PlaneGeometry(0.62, 0.62).translate(at.x, at.y, at.z + 0.06)),
-    new PlaneGeometry(2.3, 1.9).rotateY(-0.5).translate(0.5, -0.32, -5.0),
   ]);
   add(halos, new MeshBasicMaterial({ map: glow, color: "#d8772c", blending: AdditiveBlending, depthWrite: false, fog: false }), -19);
 

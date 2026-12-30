@@ -1,5 +1,5 @@
 import ComplianceNotices from "./things/ComplianceNotices";
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { MouseEvent as ReactMouseEvent, ReactNode } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -25,6 +25,7 @@ import HeldCard, { type HeldItem } from "./HeldCard.tsx";
 import { STATION_FONTS, sans, plateButton, serif } from "./style/theme.ts";
 import SceneBoundary from "./SceneBoundary.tsx";
 import StationPlay from "./StationPlay.tsx";
+import { coverPassage, dropPassageCover, passageCovered } from "./tikiCover.ts";
 import PetFrame from "./PetFrame.tsx";
 import { usePetSave } from "./things/PetSave.ts";
 import { useShowEntry } from "./things/PetShow.tsx";
@@ -147,7 +148,7 @@ export default function StationPage() {
   const [directoryPaper, setDirectoryPaper] = useState<SheetContent | null>(null);
   const skipRef = useRef<HTMLAnchorElement | null>(null);
   const directoryRef = useRef<HTMLElement | null>(null);
-  const sceneFailure = useCallback(() => { setSceneFailed(true); setDirectoryOpen(true); }, []);
+  const sceneFailure = useCallback(() => { dropPassageCover("out"); setSceneFailed(true); setDirectoryOpen(true); }, []);
   useEffect(() => {
     // Test before mounting either 3D scene; a normal browser may disable WebGL entirely.
     try {
@@ -191,12 +192,19 @@ export default function StationPage() {
     if (accessible && !sceneFailed && (id === "arcade" || id === "capsule" || id === "bench")) { setDirectoryOpen(false); skipRef.current?.focus(); }
   };
   // Through the little door under the flyers to the Tiki Bar, which is a page of its own: the scene
-  // goes in and down the passage behind it (StationScene's goThrough), and its last picture carries on over
+  // goes in and down the passage behind it (StationScene's goThrough), and the light it ends in carries on over
   // the change of page (tikiCover.ts). Coming back is to the flyers, not in by train again: that's where the page
   // left behind is put before going, with a word for the scene that it's by the passage (`outOf`)
   const navigate = useNavigate();
   const cameBy = useLocation().state as { outOf?: string } | null;
   const [fromTikiBar] = useState(cameBy?.outOf === "tikibar");
+  // (the same light till the scene's there to walk back up out of it)
+  useLayoutEffect(() => {
+    if (!fromTikiBar || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (passageCovered("out") === null) coverPassage("out");
+    // (gone too, if you go. The path's asked as React puts a page up twice while developing)
+    return () => void window.setTimeout(() => window.location.pathname !== "/station" && dropPassageCover("out"));
+  }, [fromTikiBar]);
   useEffect(() => {
     // (said once: not again for a page that's only loaded afresh)
     if (fromTikiBar) navigate({ search: window.location.search }, { replace: true, state: null });
@@ -205,7 +213,7 @@ export default function StationPage() {
   const [toTikiBar, setToTikiBar] = useState<null | "door" | "in">(null);
   const goToTikiBar = useCallback((byDoor?: boolean) => {
     navigate("/station?at=events", { replace: true, state: byDoor ? { outOf: "tikibar" } : null });
-    navigate("/tiki-bar", { state: { fromStation: true } });
+    navigate("/tiki-bar", { state: { fromStation: true, byPassage: Boolean(byDoor) } });
   }, [navigate]);
   useEffect(() => {
     if (!toTikiBar) return;

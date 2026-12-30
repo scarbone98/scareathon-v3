@@ -78,8 +78,8 @@ import { buildChristmas, christmasRugTexture, isChristmasSeason, snowyGround, wi
 import { buildStationClock } from "./stationClock.ts";
 import { featuredEvent } from "../seasonEvents.ts";
 import { buildTeller } from "./fortune/teller.ts";
-import { buildTikiPassage, DOORWAY, PASSAGE_LAYER, passagePose } from "./tikiPassage.ts";
-import { coverPassage } from "./tikiCover.ts";
+import { buildTikiPassage, DOORWAY, PASSAGE_LAYER, TRIP, tripPose } from "./tikiPassage.ts";
+import { coverPassage, uncoverPassage } from "./tikiCover.ts";
 import { teller, TELLER_WAKES_MS } from "./fortune/signal.ts";
 import { drawRuneTablet, RUNE_FONT_FAMILY } from "./runes.ts";
 import { loadAvatarManifest } from "../components/avatar/manifest.ts";
@@ -4658,18 +4658,18 @@ export default function StationScene({ at, heading, onSelect, onTurn, boards, pa
     let lastFacing: Heading = latest.current.heading;
     let lastWithTeller = false;
     let goal: { x: number; y: number; z: number; yaw: number; pitch: number } | null = null;
-    // Through the door that leads out of the station: up to it as it swings open, in, and down the
-    // passage behind it (tikiPassage.ts) to short of its bend. There the last picture's handed on
-    // (tikiCover.ts), and the page goes on to the Tiki Bar under it
+    // Through the door that leads out of the station: up to it as it swings open, in, down the passage
+    // behind it and round its bend (tikiPassage.ts), till the light at the end's all there is. Only then
+    // does the page go on to the Tiki Bar, which holds everything up, with more of that light over it (tikiCover.ts)
     let leaving = false;
     const passage = events.userData.passage as Group;
     let inPassage: "going" | "there" | "gone" | "back" | null = null;
-    const passageAt = (k: number) => {
-      const pose = passagePose(k);
-      return { ...pose, x: pose.x + events.position.x, z: pose.z + events.position.z };
+    // (the passage is in the stand's own space, and so are these)
+    const alongTrip = (from: typeof cam, t: number) => {
+      const { x, z } = events.position;
+      const pose = tripPose({ x: from.x - x, y: from.y, z: from.z - z, yaw: from.yaw, pitch: from.pitch }, t);
+      return { ...pose, x: pose.x + x, z: pose.z + z };
     };
-    // (walking, once started: into a walk, then steadily on, so the picture it's handed on to can carry on at that)
-    const setOff = (k: number) => (k < 0.35 ? (k * k) / 0.7 : k - 0.175) / 0.825;
     const goThrough = (door: Group) => {
       leaving = true;
       door.userData.opens.open = true;
@@ -4678,31 +4678,40 @@ export default function StationScene({ at, heading, onSelect, onTurn, boards, pa
       if (reduced) return;
       inPassage = "going";
       look.toYaw = look.toPitch = 0;
-      const way = { k: 0 };
-      const front = passageAt(0);
       // (kept ahead of you, however few pictures a second a phone manages)
       gsap.to(door.userData.opens, { k: 0.98, duration: 0.45, ease: "none" });
-      gsap
-        .timeline()
-        .to(cam, { ...front, yaw: cam.yaw + wrapAngle(front.yaw - cam.yaw), duration: 0.8, ease: "sine.inOut" })
-        .to(way, { k: 1, duration: 1.7, ease: setOff, onUpdate: () => void Object.assign(cam, passageAt(way.k)), onComplete: () => void (inPassage = "there") });
+      const { x, y, z, yaw, pitch } = cam;
+      const way = { t: 0 };
+      gsap.to(way, {
+        t: TRIP,
+        duration: TRIP,
+        ease: "none",
+        onUpdate: () => void Object.assign(cam, alongTrip({ x, y, z, yaw, pitch }, way.t)),
+        onComplete: () => void (inPassage = "there"),
+      });
     };
-    // Back from it: backwards up the passage and out, to the flyers, and the door shuts after you.
+    // Back from it: the same trip backwards, out to the flyers, and the door shuts after you.
     // (called once there's a picture to be had: see warm)
     const comeBack = () => {
       if (inPassage !== "back") return;
       const state = (events.userData.tiki as Group).userData.door.userData.opens as { open: boolean };
-      const way = { k: 0.6 };
-      gsap
-        .timeline({ delay: 0.15 })
-        .to(way, { k: 0, duration: 1.2, ease: "sine.inOut", onUpdate: () => void Object.assign(cam, passageAt(way.k)) })
-        .add(() => {
-          gsap.delayedCall(0.4, () => void (state.open = false)); // (once you're clear of its swing)
+      const to = poseFor("events", "front");
+      const way = { t: TRIP };
+      uncoverPassage();
+      gsap.to(way, {
+        t: 0,
+        duration: 2.7,
+        ease: "none",
+        onUpdate: () => {
+          Object.assign(cam, alongTrip(to, way.t));
+          if (way.t < 0.35) state.open = false; // (once you're clear of its swing)
+        },
+        onComplete: () => {
           inPassage = null;
           leaving = false;
-          lastAt = null; // (a walk, not a turn)
           goTo(latest.current.at, latest.current.heading);
-        });
+        },
+      });
     };
     const goTo = (stopId: StopId | null, facing: Heading, instant = false) => {
       if (leaving) return;
@@ -4754,7 +4763,7 @@ export default function StationScene({ at, heading, onSelect, onTurn, boards, pa
     if (latest.current.fromTikiBar && !reduced) {
       leaving = true;
       inPassage = "back";
-      Object.assign(cam, passageAt(0.6));
+      Object.assign(cam, alongTrip(cam, TRIP));
       Object.assign((events.userData.tiki as Group).userData.door.userData.opens, { open: true, k: 0.999 });
     }
     goRef.current = (stopId, facing) => {
@@ -5445,7 +5454,7 @@ export default function StationScene({ at, heading, onSelect, onTurn, boards, pa
       renderer.render(scene, camera);
       if (inPassage === "there") {
         inPassage = "gone";
-        coverPassage(canvas);
+        coverPassage("in");
         latest.current.onPart("tikibar-in");
       }
 
