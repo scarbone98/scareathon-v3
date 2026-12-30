@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { pixel } from "../style/theme.ts";
+import { useMemo } from "react";
+import { SpokenLine, useSpoken } from "./SpokenLine.tsx";
 
 // The ticketmaster, minding the item shop: the top of the shop goes off into the dark, his
 // eyes are in it, and he has a word about whatever you try on (spelled out a letter at a
@@ -62,21 +62,8 @@ function Eye() {
 // (tried: what was last tried on; a new object each time, so the same thing twice gets a
 // second word)
 export default function ShopKeeper({ tried }: { tried: TriedOn | null }) {
-  const [line, setLine] = useState<string | null>(null);
-  const [shown, setShown] = useState(0);
-
-  useEffect(() => {
-    if (!tried) return;
-    const next = wordFor(tried);
-    setLine(next);
-    setShown(window.matchMedia("(prefers-reduced-motion: reduce)").matches ? next.length : 0);
-  }, [tried]);
-
-  useEffect(() => {
-    if (!line) return;
-    const timer = shown < line.length ? window.setTimeout(() => setShown(shown + 1), line[shown] === " " ? 0 : LETTER_MS) : window.setTimeout(() => setLine(null), LINGER_MS);
-    return () => window.clearTimeout(timer);
-  }, [line, shown]);
+  const said = useMemo(() => (tried ? { line: wordFor(tried) } : null), [tried]);
+  const { line, shown } = useSpoken(said, LETTER_MS, LINGER_MS);
 
   return (
     <div className="pointer-events-none absolute inset-x-0 top-0 flex h-44 flex-col items-center bg-gradient-to-b from-black via-black/70 to-transparent" aria-hidden={!line}>
@@ -88,24 +75,14 @@ export default function ShopKeeper({ tried }: { tried: TriedOn | null }) {
           <Eye />
         </span>
       </div>
-      {line && (
-        <p className="mt-1.5 px-14 text-center text-[13px] leading-tight text-[#f4f1e8] md:text-[15px]" style={{ ...pixel, textShadow: "0 0 6px #000, 0 2px 0 #000, 2px 0 0 #000, -2px 0 0 #000, 0 -2px 0 #000" }} aria-live="polite" aria-label={line}>
-          {[...line.slice(0, shown)].map((letter, i) => (
-            <span key={i} className="shopkeeper-letter inline-block whitespace-pre" style={{ animationDelay: `${-((i * 137) % 400)}ms` }} aria-hidden>
-              {letter}
-            </span>
-          ))}
-        </p>
-      )}
+      {line && <SpokenLine line={line} shown={shown} gently className="mt-1.5 px-14 text-[13px] leading-tight md:text-[15px]" />}
       <style>{`
         .shopkeeper-eyes { filter: drop-shadow(0 0 7px rgba(200,255,96,0.55)); animation: shopkeeper-wander 11s ease-in-out infinite; transition: transform .25s }
         .shopkeeper-eyes.is-speaking { animation: none; transform: translateY(3px) }
         .shopkeeper-eye { display: block; animation: shopkeeper-blink 6.3s infinite }
         @keyframes shopkeeper-wander { 0%, 100% { transform: translate(0, 0) } 20% { transform: translate(9px, 1px) } 45% { transform: translate(-7px, 0) } 70% { transform: translate(3px, 2px) } }
         @keyframes shopkeeper-blink { 0%, 95.5%, 100% { transform: scaleY(1) } 97.5% { transform: scaleY(0.08) } }
-        @keyframes shopkeeper-tremble { 0%, 100% { transform: translate(0, 0) } 25% { transform: translate(0.5px, -0.5px) } 50% { transform: translate(-0.5px, 0.5px) } 75% { transform: translate(0.5px, 0.5px) } }
-        .shopkeeper-letter { animation: shopkeeper-tremble 0.4s steps(2) infinite }
-        @media (prefers-reduced-motion: reduce) { .shopkeeper-eyes, .shopkeeper-eye, .shopkeeper-letter { animation: none } }
+        @media (prefers-reduced-motion: reduce) { .shopkeeper-eyes, .shopkeeper-eye { animation: none } }
       `}</style>
     </div>
   );

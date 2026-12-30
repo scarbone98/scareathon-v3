@@ -31,6 +31,7 @@ import { useShowEntry } from "./things/PetShow.tsx";
 import { usePetStock } from "./things/PetItems.tsx";
 import PixelArrow from "./style/PixelArrow.tsx";
 import ClerkSays from "./things/ClerkSays.tsx";
+import { wakeVoice } from "./fortune/voice.ts";
 import TicketDrop from "./things/TicketDrop.tsx";
 import { useSongs } from "./things/Songs.tsx";
 import { useBandSongs } from "./things/BandSongs.tsx";
@@ -415,8 +416,9 @@ export default function StationPage() {
       setToTikiBar(part === "tikibar" ? "door" : "in");
       return;
     }
-    // The cupboard under the flyers: the fortune teller's
+    // The cupboard under the flyers: the fortune teller's (and the tap's what lets her be heard)
     if (part === "teller") {
+      wakeVoice();
       if (at === "events") setZoom("teller");
       else {
         toTeller.current = true;
