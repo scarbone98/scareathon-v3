@@ -809,7 +809,7 @@ export default function StationPage() {
   );
 
   return (
-    <AnimatedPage style={{ overflow: "hidden", paddingTop: 0 }}>
+    <AnimatedPage style={{ overflow: "hidden", paddingTop: 0, ...(fromTikiBar ? { animation: "none" } : {}) /* (up its passage: no fading in, which starts from white) */ }}>
       <div className="station-ui fixed inset-0 bg-black" onClickCapture={keepInStation} style={sans}>
         <a ref={skipRef} href="#station-directory" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:bg-[#efe3c8] focus:p-3 focus:text-[#1d2a3a]"
           onClick={() => setDirectoryOpen(true)}>Station directory</a>
