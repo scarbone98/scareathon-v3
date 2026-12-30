@@ -22,6 +22,7 @@ export const teller = {
   lean: { x: 0, y: 0 }, // how far round the eye is, in radians, for looking into it
   fine: false, // it's being drawn finely, over the scene (glass.ts): the scene needn't
   near: 0, // how far across half the ball is on the page once you're up to it, for fitting the words
+  spoke: 0, // performance.now() when she last said something (TellerSays.tsx): her head moves with it
   // What's left of the page to stand in when a phone's keyboard is up over the rest
   room: null as { top: number; bottom: number } | null,
   // The page hears when she's awake, and when the ball's full

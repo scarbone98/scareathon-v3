@@ -4,6 +4,9 @@ import { serif } from "../style/theme.ts";
 import { createGlass } from "./glass.ts";
 import { kindOf, read, type Bar, type Reading } from "./reading.ts";
 import { flashAt, teller, TELLER_MS, type TellerPhase } from "./signal.ts";
+import type { Said } from "../things/SpokenLine.tsx";
+import TellerSays, { wordFor, type Moment } from "./TellerSays.tsx";
+import { hush, sayAnswer, wakeVoice } from "./voice.ts";
 import { drawWords, fetchLetters, setWords } from "./words.ts";
 
 // What's laid over the fortune teller's parlour (she's in the scene: teller.ts): the slip you write
@@ -50,6 +53,7 @@ const risen = (since: number, from: number, takes: number, sinking: number | nul
 
 const HELD: CSSProperties = { WebkitTouchCallout: "none", WebkitUserSelect: "none", userSelect: "none", touchAction: "none" };
 const HINT = { after: 4000, lasts: 3200 };
+const KEPT_WAITING = 12_000; // till she says so
 
 export default function FortuneTeller() {
   const [phase, setPhase] = useState<TellerPhase>(teller.phase);
@@ -68,6 +72,15 @@ export default function FortuneTeller() {
   const turn = useRef(0); // each go at the ball has its number, so one that's over can't answer
   const asking = useRef<{ question: string; bar: Promise<Bar> }>({ question: "", bar: Promise.resolve(null) });
 
+  // What she says for herself. Nothing more, this opening, once somebody's asked about doing themselves harm
+  const [said, setSaid] = useState<Said>(null);
+  const hushed = useRef(false);
+  const say = useCallback((moment: Moment) => {
+    if (hushed.current) return;
+    teller.spoke = performance.now();
+    setSaid(wordFor(moment));
+  }, []);
+
   const go = useCallback((next: TellerPhase) => {
     teller.set(next);
     setPhase(next);
@@ -76,7 +89,10 @@ export default function FortuneTeller() {
   // She wakes as the cupboard opens (the scene says when she has), and sleeps when you've gone. The
   // ball lets go by itself when it's full, after a breath
   useEffect(() => {
-    teller.onAwake = () => setPhase("ready");
+    teller.onAwake = () => {
+      setPhase("ready");
+      say("waking");
+    };
     teller.onFull = () => {
       const mine = ++turn.current;
       holding.current = false;
@@ -91,6 +107,7 @@ export default function FortuneTeller() {
         setReading(answer);
         inside.current = { reading: answer, since: performance.now(), sunk: null };
         go("telling");
+        if (answer.kind !== "care") sayAnswer(title, line);
       });
     };
     const turns = turn;
@@ -99,7 +116,7 @@ export default function FortuneTeller() {
       turns.current += 1;
       teller.set("shut");
     };
-  }, [go]);
+  }, [go, say]);
 
   // What's laid over the ball goes where the ball goes, and the line round it fills as it does
   useEffect(() => {
@@ -256,21 +273,47 @@ export default function FortuneTeller() {
     return () => window.clearTimeout(show);
   }, [phase, writing, hint]);
 
+  // Kept waiting, she says so: once, and not over somebody writing
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    if (waited || phase !== "ready" || writing) return;
+    const speak = window.setTimeout(() => {
+      setWaited(true);
+      say("waiting");
+    }, KEPT_WAITING);
+    return () => window.clearTimeout(speak);
+  }, [waited, phase, writing, say]);
+
   const hold = () => {
     if (teller.phase !== "ready") return;
     slip.current?.blur();
     setHint("done");
+    setSaid(null);
     holding.current = true;
     const asked = question.trim();
-    asking.current = { question: asked, bar: kindOf(asked) === "drink" ? theBar() : Promise.resolve(null) };
+    const kind = kindOf(asked);
+    if (kind === "care") hushed.current = true;
+    asking.current = { question: asked, bar: kind === "drink" ? theBar() : Promise.resolve(null) };
     go("charging");
   };
+  // (sound can only be begun by a touch: the tap on her door, or whatever's the first here)
+  useEffect(() => {
+    const touches = ["pointerup", "touchend", "keydown"];
+    touches.forEach((each) => window.addEventListener(each, wakeVoice));
+    return () => {
+      touches.forEach((each) => window.removeEventListener(each, wakeVoice));
+      hush();
+    };
+  }, []);
+
   // A finger lifted too soon: the ball runs down, and nothing's said
   const letGo = useCallback(() => {
     if (!holding.current) return;
     holding.current = false;
-    if (teller.phase === "charging") go("ready");
-  }, [go]);
+    if (teller.phase !== "charging") return;
+    go("ready");
+    say("early");
+  }, [go, say]);
   useEffect(() => {
     const away = () => document.hidden && letGo();
     window.addEventListener("pointerup", letGo);
@@ -286,11 +329,13 @@ export default function FortuneTeller() {
   }, [letGo]);
 
   const askAgain = () => {
+    hush();
     turn.current += 1;
     setReading(null);
     inside.current.sunk = performance.now();
     setQuestion("");
     go("ready");
+    if (Math.random() < 1 / 3) say("again");
   };
 
   const under = "calc(max(0.5rem, env(safe-area-inset-bottom)) + 3.6rem)";
@@ -333,6 +378,9 @@ export default function FortuneTeller() {
       <p className="sr-only" role="status">
         {phase === "telling" && reading ? `${reading.title}. ${reading.line}` : ""}
       </p>
+
+      {/* (not with a phone's keyboard up: there's no room over her) */}
+      <TellerSays said={room ? null : said} />
 
       {/* The slip to write on */}
       {phase === "ready" && (

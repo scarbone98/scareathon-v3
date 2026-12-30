@@ -421,9 +421,12 @@ export function buildTeller(glow: CanvasTexture, compile: (thing: Object3D) => P
     const ease = Math.min(1, dt * 4);
     looking.yaw += ((phase === "ready" ? lean.yaw * -4.5 : 0) - looking.yaw) * ease;
     looking.pitch += ((phase === "ready" ? lean.pitch * -3 : 0) - looking.pitch) * ease;
+    // (a small tip of the head at you as she speaks, and her eyes brighten with it)
+    const speaking = teller.spoke ? (performance.now() - teller.spoke) / 1000 : 9;
+    const tip = reduced || speaking > 1.4 ? 0 : Math.sin((speaking / 1.4) * Math.PI) ** 2;
     // (and as it charges, a tremble)
     const shaking = reduced ? 0 : c * c * 0.008;
-    bones.get("head")!.quaternion.premultiply(nod.setFromEuler(tilt.set(looking.pitch + Math.sin(t * 61) * shaking, looking.yaw, Math.sin(t * 47) * shaking)));
+    bones.get("head")!.quaternion.premultiply(nod.setFromEuler(tilt.set(looking.pitch + tip * 0.05 + Math.sin(t * 61) * shaking, looking.yaw, tip * 0.07 + Math.sin(t * 47) * shaking)));
 
     // The flash: one soft pulse, up in a moment and gone in half a second (none, if nothing's to move)
     const flash = reduced ? 0 : flashAt(since);
@@ -449,7 +452,7 @@ export function buildTeller(glow: CanvasTexture, compile: (thing: Object3D) => P
     ring.scale.setScalar(0.08 + 0.85 * (1 - (1 - out) ** 2.2));
 
     // Her eyes, brighter with it; and her veil catches the light
-    const bright = 0.9 + 0.35 * c + 0.4 * flash;
+    const bright = 0.9 + 0.35 * c + 0.4 * flash + 0.2 * tip;
     eyeLight.color.setScalar(bright);
     gauze.color.setRGB(0.29 + 0.12 * c + 0.4 * flash, 0.215 + 0.1 * c + 0.36 * flash, 0.44 + 0.26 * c + 0.5 * flash);
 
@@ -478,7 +481,7 @@ export function buildTeller(glow: CanvasTexture, compile: (thing: Object3D) => P
       const open = Math.max(0.0001, Math.min(1.25, bone.scale.y));
       shine.scale.setScalar(open * (0.8 + 0.5 * c));
       bloom.position.set(point.x, point.y, point.z + 0.03);
-      strength(bloom, 0.17 + 0.2 * c + 0.2 * flash);
+      strength(bloom, 0.17 + 0.2 * c + 0.2 * flash + 0.14 * tip);
       bloom.scale.setScalar(open * (0.9 + 0.4 * c));
     });
     camera.updateMatrixWorld();
