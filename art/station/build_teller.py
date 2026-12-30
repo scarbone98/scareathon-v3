@@ -181,7 +181,7 @@ M_VOID = mat("Void", "#000000")
 M_CARVED = mat("Carved", image=picture("p_wood", 128, 256, carved), rough=0.6)
 M_JOINT = mat("Joint", "#7d4a26", rough=0.5)
 M_HAIR = mat("Hair", image=picture("p_hair", 256, 128, locks))
-M_BEAD = mat("Bead", "#e6e2f4", emit=0.12, rough=0.3)
+M_BEAD = mat("Bead", "#e6e2f4", emit=0.40, rough=0.3)  # (bright enough that the ones in her hair's shadow aren't dark when the veil swings out)
 M_STONE = mat("Turquoise", "#25b8ae", emit=0.22, rough=0.3)
 M_RUBY = mat("Ruby", "#c01f34", emit=0.15, rough=0.3)
 M_ONYX = mat("Onyx", "#2b2350", emit=0.05, rough=0.3)
@@ -1252,20 +1252,21 @@ strike(base, STILL, NEUTRAL, 1, wrist=6)
 
 # The signs, all made up. (up: a hand upright; in: lying across, over the ball)
 RISING, BACKS, PALMS, ACROSS = (0, -0.03, 1), (0, 1, 0), (0, -1, 0), (-1, 0, 0)
+TIPPED = (0, 0.80, -0.60)  # (lying flat, but tipped up at you: from the front a hand on edge is only a line)
 FORWARD = (0.10, -0.36, -0.04)  # (elbows out in front, so her sleeves clear her hair)
 SIGNS = {
     "Star": two((0.0740, 0.098, 0.246), (0.10, -0.06, 1), BACKS, curl=-5, fan=18),
     "Roof": two((0.0690, 0.100, 0.262), (-0.72, 0.0, 0.70), BACKS),
-    "Bars": {"elbows": FORWARD, **one("R", (0.0580, 0.087, 0.308), (-1, 0, 0.03), BACKS), **one("L", (0.0580, 0.104, 0.269), (-1, 0, 0.03), BACKS), "cuff_R": (0.068, 0.74), "cuff_L": (0.060, 0.80)},
+    "Bars": {"elbows": (0.16, -0.62, -0.10), **one("R", (0.0580, 0.090, 0.300), (-1, 0, 0.03), BACKS), **one("L", (0.0580, 0.104, 0.269), (-1, 0, 0.03), BACKS), "cuff_R": (0.068, 0.74), "cuff_L": (0.060, 0.80)},
     "Ring": two((0.0880, 0.094, 0.208), (0.02, -0.04, 1), (-1, -0.2, 0), curl=26, fan=8),
     "Moon": two((0.0760, 0.098, 0.250), (-0.10, -0.03, 1), (-1, 0.0, 0), curl=(34, 34, 34, 34, 16)),
-    "Lid": two((0.0790, 0.106, 0.280), (-1, -0.22, 0.03), (0, 0.0, -1), curl=4, fan=9),
+    "Lid": two((0.0810, 0.102, 0.284), (-1, -0.10, -0.06), TIPPED, curl=2, fan=13),
     "Stair": two((0.0720, 0.099, 0.250), (0.04, -0.03, 1), BACKS, curl=(66, 44, 22, 0, 10)),
     "Gate": {"elbows": FORWARD, **two((0.0370, 0.085, 0.250), RISING, BACKS, curl=0), "cuff_L": (0.066, 0.76), "cuff_R": (0.066, 0.76)},
-    "Reeds": {**one("R", (0.0620, 0.098, 0.250), (0.10, -0.05, 1), BACKS, fan=13), **one("L", (0.0800, 0.100, 0.276), (-1, -0.05, 0.10), (0, 0.0, -1), fan=13)},
-    "Links": {**one("R", (0.0670, 0.096, 0.292), (-1, 0, 0.05), (0, 0.0, -1), curl=(44, 44, 44, 44, 10)), **one("L", (0.0670, 0.098, 0.262), (-1, 0, 0.05), (0, 0.0, 1), curl=(44, 44, 44, 44, 10))},
+    "Reeds": {**one("R", (0.0620, 0.098, 0.250), (0.10, -0.05, 1), BACKS, fan=13), **one("L", (0.0820, 0.100, 0.280), (-1, -0.05, 0.02), TIPPED, fan=13)},
+    "Links": {**one("R", (0.0690, 0.092, 0.302), (-1, 0, 0.05), (0, 0.72, -0.70), curl=(46, 46, 46, 46, 4), fan=6), **one("L", (0.0690, 0.098, 0.262), (-1, 0, 0.05), (0, -0.72, 0.70), curl=(46, 46, 46, 46, 4), fan=6)},
     "Claws": two((0.0720, 0.097, 0.246), (0.05, -0.12, 1), PALMS, curl=(42, 42, 42, 42, 26), fan=14),
-    "Birds": two((0.0560, 0.098, 0.258), (0.0, -0.02, 1), (1, -0.1, 0), curl=(56, 56, 56, 56, 6), fan=0),
+    "Birds": two((0.0600, 0.098, 0.254), (0.05, -0.02, 1), (0.72, 0.70, 0), curl=(50, 50, 50, 50, -14), fan=6),
 }
 for name, sign in SIGNS.items():
     base = hands("Sign" + name, BODY)

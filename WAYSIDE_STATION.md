@@ -49,6 +49,13 @@ a violet hood, a beaded veil over nothing but dark and two tall eyes. The camera
 - **Answers** (`reading.ts`): yes, no or not yet, and how sure she is (the ball's edge burns brighter), one of your options, a time, a
   drink that's on the Tiki Bar (`/tiki-bar/drinks`), or something general. Plain dice; nothing sent or kept. A question that plainly
   speaks of suicide or self-harm is caught before all of those and only ever gets a vague, kind line; talk of dying in general gets a fortune.
+- **What she says** for herself, in the ticketmaster's manner (`TellerSays.tsx`; the lettering is `things/SpokenLine.tsx`, which he and his shop use
+  too): a line when she wakes, one if you let go early, one time in three that you ask again, and one after 12 s of waiting, once an opening. Nothing while
+  the ball's filling or read, and nothing more that opening once a question's spoken of self-harm.
+- **Her voice** (`voice.ts`): seven mumbled syllables, as Sirocco's characters have, chattering along with her letters, and lower and echoing under an
+  answer. Synthesised by `art/station/voice/render_voices.py` (a copy of Sirocco's, with its cast kept to measure her against) into
+  `public/sounds/FortuneTeller.wav` (82 KB, fetched at the first touch). A browser lets nothing sound till it's touched, so the tap on her door is what
+  starts it (`wakeVoice`, from `onPart` in `page.tsx`: it must stay in the tap itself); come straight to her and she's silent till the first touch.
 - **Code** in `src/station/fortune/`: `FortuneTeller.tsx` is what's laid over the scene, `teller.ts` is she herself and where the camera
   stands, `hands.ts` picks what her hands do, `glass.ts` is the inside of the ball, `words.ts` sets the words for it, `signal.ts` is the
   turn the scene and the page share. The scene winds the charge; the page decides the answer.
