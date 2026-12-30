@@ -11,9 +11,6 @@ export type StopId = "bench" | "lockers" | "arcade" | "capsule" | "bulletin" | "
 // (they're 0.7 m square, laid from the wall and the end of the platform), and how far down
 // its shaft the visitor is taken before the cellar's game takes over
 export const HATCH = { x: -4.55, z: -0.45, size: 0.7, down: 2.6 };
-// How long going through the Tiki Bar's door takes (the left cupboard under the flyers), up to
-// where its page takes over
-export const TIKI_DOOR_MS = 1300;
 // The four views you turn between (left, the board, right, and the tracks behind you);
 // the others are just where a stop steps back to, folded into one of the four
 export type Heading = "front" | "right" | "back" | "left" | "table" | "mail" | "lockers";

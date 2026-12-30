@@ -35,9 +35,16 @@ lockers, arcade). Swipe to turn (desktop: side arrows); tap an object to walk to
 
 The flyer stand has two cupboards, their doors a matching pair in the stand's own wood with one plain thing carved on each
 (`buildCupboardDoor` in `StationScene.tsx`), and drawers over them that pull out. The left one, a tiki, is the way into the Tiki Bar:
-tapped, it swings open on warm light, the camera goes in and the page goes dark, then on to `/tiki-bar` (`buildTikiDoor` and
-`goThrough`, `goToTikiBar` in `page.tsx`; the Station directory has a button for it). Coming back, by that page's arrow or the
-browser's, is to the flyer stand (`?at=events`), without the train. The rattan door it had before is in `retired/rattanDoor.ts`.
+tapped, it swings open on a bamboo passage (`tikiPassage.ts`) and the camera goes in and down it to short of its bend, 2.5 s
+(`buildTikiDoor`, `goThrough`; `goToTikiBar` in `page.tsx`; the Station directory has a button that goes straight there). The scene's
+last picture then stays up over the change to `/tiki-bar` (`tikiCover.ts`, on the document's body, outside React), growing, warming and dimming in
+plain CSS. That page fades it off once it has sent the game the drinks (the game has no "ready" message; that's the last thing it waits
+for), or after 3.2 s off the game's own loading totem. Coming back, by that page's arrow or the browser's, is backwards up the passage to the
+flyer stand (`?at=events`, with `outOf` in the history's state), without the train. Reduced motion: a short fade each way, no trip.
+**No hole is cut for the passage**: it's drawn first (render order -20), then its doorway into the depth buffer only, so the cupboard's
+back and the wall lose to it inside the doorway and cover it everywhere else; once the camera's through, only layer 1 (the passage) is
+drawn. So all its parts must be drawn as solid (`transparent: false`, the additive glows too), and nothing else in the station may have a
+render order below -20. Its light is baked into corner colours; it isn't drawn at all while the door is shut. The rattan door it had before is in `retired/rattanDoor.ts`.
 
 The right one, a crystal ball, opens on a fortune teller the size of a doll, asleep at her table till then
 (`?at=events&open=teller`; tapped from anywhere; a button in the Station directory). Her look is `art/station/teller_concept.jpg`:

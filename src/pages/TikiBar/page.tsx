@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import PixelArrow from "../../station/style/PixelArrow";
+import { dropPassageCover, passageCovered, uncoverPassage } from "../../station/tikiCover";
 import { usePetSave } from "../../station/things/PetSave";
 import { useSession } from "../PictoBox/api";
 import { useBar } from "./bar";
@@ -10,6 +11,13 @@ import { useBar } from "./bar";
 // VITE_TIKI_BAR_URL at a local build to try one that isn't live yet.
 const TIKI_BAR_URL = (import.meta.env.VITE_TIKI_BAR_URL as string | undefined) || "https://sclondon.github.io/TikiBar/build/index.html?v=bb90835";
 const TIKI_BAR_ORIGIN = new URL(TIKI_BAR_URL).origin;
+
+// Come to by the station's passage, the station's last picture of it is still over this page
+// (station/tikiCover.ts), on its way into the light. How long that's worth watching at the least, how long
+// before the bar's own loading screen is better, and how long the game takes to draw what it's been told
+const PASSAGE_MS = 1700;
+const PASSAGE_LONGEST_MS = 3200;
+const DRAWN_MS = 350;
 
 // In the arcade's cabinet, whose own bar has the way out
 const IN_CABINET = window.parent !== window;
@@ -25,7 +33,22 @@ export default function TikiBarPage() {
   const frame = useRef<HTMLIFrameElement>(null);
   // (every change goes up at once: there are few, and you may leave straight after)
   const list = usePetSave(session, "tikibar", 0);
-  const bar = useBar(session, (message) => frame.current?.contentWindow?.postMessage(message, TIKI_BAR_ORIGIN));
+  const [answered, setAnswered] = useState(false);
+  const bar = useBar(session, (message) => {
+    frame.current?.contentWindow?.postMessage(message, TIKI_BAR_ORIGIN);
+    // (the drinks are the last thing it waits for before it shows the bar)
+    setAnswered(true);
+  });
+  // The passage's picture fades off the bar, or if that's slow in coming, off the page the game loads behind
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    const been = passageCovered();
+    if (been === null || !(answered || loaded)) return;
+    const wait = window.setTimeout(uncoverPassage, answered ? Math.max(PASSAGE_MS - been, DRAWN_MS) : Math.max(PASSAGE_LONGEST_MS - been, 0));
+    return () => window.clearTimeout(wait);
+  }, [answered, loaded]);
+  // (left before that: it's not for wherever you've gone. The path's asked as React puts a page up twice while developing)
+  useEffect(() => () => void window.setTimeout(() => window.location.pathname !== "/tiki-bar" && dropPassageCover()), []);
   const who = session?.user.id ?? "";
   const whoNow = useRef(who);
   whoNow.current = who;
@@ -62,7 +85,7 @@ export default function TikiBarPage() {
 
   return (
     <div className="fixed inset-0 bg-black">
-      <iframe ref={frame} title="Tiki Bar" src={TIKI_BAR_URL} allow="autoplay" className="absolute inset-0 h-full w-full border-0" />
+      <iframe ref={frame} title="Tiki Bar" src={TIKI_BAR_URL} onLoad={() => setLoaded(true)} allow="autoplay" className="absolute inset-0 h-full w-full border-0" />
       {!IN_CABINET && (
         <button
           type="button"
