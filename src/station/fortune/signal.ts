@@ -7,7 +7,9 @@
 // waiting on you. charging: your finger's on the ball. brimming: it's full, and she holds her
 // breath. telling: it's let go, and the words are in the ball, till you ask again or leave.
 export type TellerPhase = "shut" | "waking" | "ready" | "charging" | "brimming" | "telling";
-export type Spot = { x: number; y: number; r: number }; // on the page, in its own pixels
+// (on the page, in its own pixels: half its breadth and half its height, which are nearly but not
+// quite the same, as it's below the middle of the view; `away` is how many of its own radii off the eye is)
+export type Spot = { x: number; y: number; r: number; tall: number; away: number };
 
 export const teller = {
   phase: "shut" as TellerPhase,
@@ -17,6 +19,8 @@ export const teller = {
   charge: 0, // 0 to 1: wound up by the scene while the ball's held, and run down when it isn't
   sure: 0.5, // how sure of it she is: the ball burns brighter for it
   ball: null as Spot | null, // where the ball is on the page, while the cupboard's open
+  lean: { x: 0, y: 0 }, // how far round the eye is, in radians, for looking into it
+  fine: false, // it's being drawn finely, over the scene (glass.ts): the scene needn't
   near: 0, // how far across half the ball is on the page once you're up to it, for fitting the words
   // What's left of the page to stand in when a phone's keyboard is up over the rest
   room: null as { top: number; bottom: number } | null,
@@ -30,7 +34,9 @@ export const teller = {
 };
 
 // How long things take (ms). `charge`: a finger on the ball till it lets go. `breath`: the least she
-// holds it, full. `words`: from the flash to the words
-export const TELLER_MS = { charge: 3000, breath: 380, words: 420 };
+// holds it, full
+export const TELLER_MS = { charge: 3000, breath: 380 };
+// The flash as it lets go, `since` seconds after: one soft pulse, up in a moment and gone in half a second
+export const flashAt = (since: number) => (since > 2 || since < 0 ? 0 : Math.min(1, since / 0.05) * Math.exp(-Math.max(0, since - 0.05) * 6));
 // (from the door being half open: her Wake clip's length, a touch less)
 export const TELLER_WAKES_MS = 1950;

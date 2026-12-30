@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { fetchWithAuth } from "../../fetchWithAuth";
-import { pixel, serif } from "../style/theme.ts";
+import { serif } from "../style/theme.ts";
+import { createGlass } from "./glass.ts";
 import { kindOf, read, type Bar, type Reading } from "./reading.ts";
-import { teller, TELLER_MS, type TellerPhase } from "./signal.ts";
+import { flashAt, teller, TELLER_MS, type TellerPhase } from "./signal.ts";
+import { drawWords, fetchLetters, setWords } from "./words.ts";
 
 // What's laid over the fortune teller's parlour (she's in the scene: teller.ts): the slip you write
 // your question on, the ball to hold a finger on, and the words that come up in it. They stay till
@@ -35,53 +37,16 @@ function Pixels({ rows, className }: { rows: string[]; className?: string }) {
 const HAND = [".....oo......", "....owwo.....", "....owwo.....", "....owwooo...", "....owwowwoo.", ".oo.owwowwowo", "owwoowwwwwwwo", "owwwowwwwwwwo", ".owwwwwwwwwwo", "..owwwwwwwwo.", "..osswwwwsso.", "...ossssssso.", "...oooooooo.."];
 const AGAIN = ["....yyyyy..y", "...yy...yyyy", "..yy.....yyy", ".yy.....yyyy", ".yy.........", ".yy.........", ".yy.......yy", "..yy.....yy.", "...yy...yy..", "....yyyyy..."];
 
-// The words in the ball: what she says, as big as goes, and under it what she says of it. Laid out for
-// the size the ball will be once you're up to it, and drawn to whatever size it is on the way
-function Words({ reading }: { reading: Reading }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [lettered, setLettered] = useState(0); // (again once the letters have come: they're not the size of their stand-ins)
-  useEffect(() => {
-    let here = true;
-    void document.fonts?.load(`20px ${pixel.fontFamily.split(",")[0]}`).then(() => here && setLettered((n) => n + 1), () => undefined);
-    return () => {
-      here = false;
-    };
-  }, []);
-  const [r, setR] = useState(teller.near);
-  useEffect(() => {
-    const again = window.setInterval(() => setR(teller.near), 400); // (the phone's been turned)
-    return () => window.clearInterval(again);
-  }, []);
-  useLayoutEffect(() => {
-    const it = box.current;
-    if (!it) return;
-    const [title, line] = [it.children[0] as HTMLElement, it.children[1] as HTMLElement];
-    const biggest = Math.min(r * 0.42, 76);
-    // (each size, the biggest first, at each breadth: the first whose corners are inside the glass.
-    // Words are kept whole if there's any way to; the longest there could be are broken)
-    for (const broken of [false, true]) {
-      title.style.overflowWrap = broken ? "anywhere" : "normal";
-      for (let size = biggest; size >= 17; size -= Math.max(1, size * 0.05)) {
-        title.style.fontSize = `${size}px`;
-        line.style.fontSize = `${Math.min(24, Math.max(16, Math.min(size * 0.5, r * 0.125)))}px`;
-        for (const across of [1.42, 1.56, 1.28, 1.68, 1.14]) {
-          it.style.width = `${across * r}px`;
-          if (title.scrollWidth > title.clientWidth + 1) continue;
-          if (Math.hypot((across * r) / 2, it.offsetHeight / 2) <= r * 0.955) return;
-        }
-      }
-    }
-    it.style.width = `${1.5 * r}px`;
-  }, [reading, r, lettered]);
-  return (
-    <div className="fortune-words absolute left-1/2 top-1/2 flex items-center justify-center" style={{ ...pixel, width: r * 2, height: r * 2, marginLeft: -r, marginTop: -r }} data-words aria-hidden>
-      <div ref={box} className="text-center" style={{ textWrap: "balance" }}>
-        <p className="leading-[1.04] text-white">{reading.title}</p>
-        <p className="mt-[0.45em] leading-[1.18] text-[#e4dcff]">{reading.line}</p>
-      </div>
-    </div>
-  );
-}
+// How the words come: up out of the deep of the fog, the answer first and her line after it, and
+// down again when you've done with them. Both as [how far they've risen, how plain they are], by the
+// seconds since the ball let go, and since they were sent back
+const ease = (k: number) => 1 - (1 - Math.min(1, Math.max(0, k))) ** 3;
+const risen = (since: number, from: number, takes: number, sinking: number | null, still: boolean): [number, number] => {
+  const k = (since - from) / takes;
+  if (sinking === null) return still ? [1, ease(since / 0.6)] : [ease(k), Math.min(1, Math.max(0, k * 2.2))];
+  const down = Math.min(1, sinking / 0.75);
+  return still ? [1, 1 - ease(sinking / 0.4)] : [ease(k) * (1 - down * down * 0.9), Math.min(1, Math.max(0, k * 2.2)) * (1 - down) ** 1.2];
+};
 
 const HELD: CSSProperties = { WebkitTouchCallout: "none", WebkitUserSelect: "none", userSelect: "none", touchAction: "none" };
 const HINT = { after: 4000, lasts: 3200 };
@@ -96,6 +61,9 @@ export default function FortuneTeller() {
   const slip = useRef<HTMLInputElement>(null);
   const over = useRef<HTMLDivElement>(null); // laid over the ball, wherever it is
   const filled = useRef<SVGCircleElement>(null);
+  const glass = useRef<HTMLDivElement>(null); // the ball itself, drawn finely
+  // (what's in it: the words, when it let go, and when they were sent back)
+  const inside = useRef<{ reading: Reading | null; since: number; sunk: number | null }>({ reading: null, since: 0, sunk: null });
   const holding = useRef(false); // a finger's on the ball
   const turn = useRef(0); // each go at the ball has its number, so one that's over can't answer
   const asking = useRef<{ question: string; bar: Promise<Bar> }>({ question: "", bar: Promise.resolve(null) });
@@ -116,9 +84,12 @@ export default function FortuneTeller() {
       const { question: asked, bar } = asking.current;
       void Promise.all([bar, new Promise((held) => window.setTimeout(held, TELLER_MS.breath))]).then(([drinks]) => {
         if (mine !== turn.current) return;
-        const answer = read(asked, drinks);
+        const said = read(asked, drinks);
+        const [title, line] = [said.title, said.line].map((text) => text.replace(/'/g, "’"));
+        const answer = { ...said, title, line };
         teller.sure = answer.sure ? (answer.sure - 1) / 4 : 0.5;
         setReading(answer);
+        inside.current = { reading: answer, since: performance.now(), sunk: null };
         go("telling");
       });
     };
@@ -140,14 +111,115 @@ export default function FortuneTeller() {
       const at = teller.ball;
       box.style.visibility = at ? "visible" : "hidden";
       if (!at) return;
-      box.style.transform = `translate(${at.x - at.r}px, ${at.y - at.r}px)`;
-      box.style.width = box.style.height = `${at.r * 2}px`;
-      const words = box.querySelector<HTMLElement>("[data-words]");
-      if (words && teller.near) words.style.transform = `scale(${at.r / teller.near})`;
+      box.style.transform = `translate(${at.x - at.r}px, ${at.y - at.tall}px)`;
+      box.style.width = `${at.r * 2}px`;
+      box.style.height = `${at.tall * 2}px`;
       filled.current?.setAttribute("stroke-dashoffset", String(1 - teller.charge));
     };
     follow();
     return () => cancelAnimationFrame(frame);
+  }, []);
+
+  // The ball and what's in it
+  useEffect(() => {
+    const place = glass.current;
+    if (!place) return;
+    // (made here, not in the page: one whose drawing has been let go of can't be drawn on again)
+    const canvas = document.createElement("canvas");
+    canvas.style.cssText = "position: absolute; left: 0; bottom: 0; width: 100%; height: 100%; max-width: none; opacity: 0";
+    place.append(canvas);
+    const still = reducedMotion();
+    // (made once it's known how big the ball will get. Where there's no drawing it finely, the scene's own
+    // ball does, and the words are laid flat on it)
+    let it: ReturnType<typeof createGlass> | undefined;
+    let flat: CanvasRenderingContext2D | null = null;
+    let frame = 0;
+    let begun = 0;
+    let last = performance.now();
+    let spin = 0;
+    let [stir, told, burn] = [0, 0, 0];
+    let written = "";
+    let faces = 0; // (counts up as letters come, and the words are set again)
+    let lettered = "";
+    let odd = false;
+    const ruler = document.createElement("canvas");
+    void fetchLetters("Not yet").catch(() => undefined);
+    const draw = () => {
+      frame = requestAnimationFrame(draw);
+      const at = teller.ball;
+      const now = performance.now();
+      const dt = Math.min(0.1, (now - last) / 1000);
+      last = now;
+      if (at && teller.near > 0 && it === undefined) {
+        it = createGlass(canvas, Math.min(1400, Math.ceil(teller.near * 2.06 * Math.min(window.devicePixelRatio || 1, 3))));
+        flat = it ? null : canvas.getContext("2d");
+      }
+      if (!at || teller.phase === "shut" || teller.phase === "waking" || it?.lost()) {
+        teller.fine = false;
+        canvas.style.opacity = "0";
+        begun = 0;
+        return;
+      }
+      begun ||= now;
+      const shown = still ? 1 : Math.min(1, (now - begun) / 350);
+      canvas.style.opacity = String(shown);
+      teller.fine = Boolean(it) && shown >= 1;
+
+      const { reading: words, since: from, sunk } = inside.current; // (its apostrophes already turned: see onFull)
+      const since = words ? (now - from) / 1000 : 99;
+      const sinking = sunk === null ? null : (now - sunk) / 1000;
+      const [c, telling] = [teller.charge, teller.phase === "telling"];
+      const near = (value: number, to: number, rate: number) => value + (to - value) * (1 - Math.exp(-rate * dt));
+      stir = c > stir ? c : near(stir, telling ? 0.12 : c, 2.6);
+      told = still ? (telling ? 1 : 0) : near(told, telling && since > 0.15 ? 1 : 0, telling ? 5 : 2.5);
+      burn = near(burn, telling ? 0.2 + teller.sure * 1.1 : c * 0.9, 6);
+      if (!still) spin += dt * (0.16 + 5.2 * c * c + (telling ? 0.10 : 0));
+      const [title, line] = words ? [risen(since, 0.16, 1.15, sinking, still), risen(since, 0.62, 1.15, sinking, still)] : ([[0, 0], [0, 0]] as [number, number][]);
+
+      // (set again when there's something else to say, the ball's another size, or the letters have come)
+      const key = words ? [words.title, words.line, Math.round(teller.near), faces].join("|") : "";
+      if (words && words.title !== lettered) {
+        lettered = words.title;
+        void fetchLetters(words.title + words.line).then(() => (faces += 1), () => undefined);
+      }
+      if (words && key !== written && teller.near > 0) {
+        written = key;
+        const measure = ruler.getContext("2d");
+        if (measure) {
+          const setting = setWords(measure, words.title, words.line, teller.near);
+          canvas.dataset.set = `${setting.answer.size.toFixed(0)}/${setting.line.size.toFixed(0)} ${setting.answer.lines.length}+${setting.line.lines.length}${setting.fits ? "" : " TOO BIG"}`;
+          it?.write((ctx, across) => drawWords(ctx, across, setting, teller.near, ["#f00", "#0f0"]));
+          if (flat) {
+            canvas.width = canvas.height = 1024;
+            drawWords(flat, 1024, setting, teller.near, ["#ffffff", "#e8e0ff"]);
+          }
+        }
+      }
+      if (flat) canvas.style.opacity = String(title[1]);
+      // (at rest, with nothing in it, the fog's so slow that every other frame will do)
+      odd = !odd;
+      if (odd && shown >= 1 && c === 0 && stir < 0.01 && title[1] <= 0 && line[1] <= 0) return;
+      it?.draw(at.r * 2, {
+        time: still ? 4 : (now / 1000) % 3600,
+        spin,
+        stir: still ? stir * 0.6 : stir,
+        told,
+        burn,
+        flash: still ? 0 : Math.max(telling ? flashAt(since) * 0.95 : 0, c > 0.9 ? (c - 0.9) * 3.5 : 0),
+        away: Math.max(1.2, at.away),
+        lean: [teller.lean.x, teller.lean.y],
+        title,
+        line,
+      });
+      canvas.dataset.grade = String(it?.grade() ?? "flat");
+    };
+    draw();
+    return () => {
+      cancelAnimationFrame(frame);
+      teller.fine = false;
+      it?.dispose();
+      canvas.remove();
+    };
   }, []);
 
   // A phone's keyboard comes up over the page: she's moved into what's left of it, and the slip with her
@@ -216,6 +288,7 @@ export default function FortuneTeller() {
   const askAgain = () => {
     turn.current += 1;
     setReading(null);
+    inside.current.sunk = performance.now();
     setQuestion("");
     go("ready");
   };
@@ -224,6 +297,7 @@ export default function FortuneTeller() {
   return (
     <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
       <div ref={over} className="absolute left-0 top-0" style={{ visibility: "hidden" }}>
+        <div ref={glass} data-glass className="absolute inset-0 overflow-hidden" aria-hidden />
         {(phase === "ready" || phase === "charging" || phase === "brimming") && (
           <button
             type="button"
@@ -254,7 +328,6 @@ export default function FortuneTeller() {
             <Pixels rows={HAND} className="fortune-point h-full w-full" />
           </div>
         )}
-        {phase === "telling" && reading && <Words reading={reading} />}
       </div>
       {/* (the same, for whoever's having the page read to them) */}
       <p className="sr-only" role="status">
@@ -324,8 +397,6 @@ export default function FortuneTeller() {
         </button>
       )}
       <style>{`
-        .fortune-words { text-shadow: 0 0 6px #0b0530, 0 0 14px #2a14a0, 0 2px 0 #0a0620; animation: fortune-part 0.55s ease-out ${reducedMotion() ? 0 : TELLER_MS.words}ms both }
-        @keyframes fortune-part { from { opacity: 0; filter: blur(9px) } to { opacity: 1; filter: none } }
         @keyframes fortune-turn { to { transform: rotate(360deg) } }
         .fortune-ring { transform-origin: 50px 50px; animation: fortune-turn 24s linear infinite }
         .fortune-ball:focus-visible .fortune-ring { stroke-width: 4; opacity: 1 }

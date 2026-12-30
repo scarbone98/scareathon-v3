@@ -16,7 +16,9 @@
 # station compile every one of its lit materials again.) She's modelled in the pose she sits in, her
 # hands to the ball, so that's what the light is baked for. Her eyes and her veil are meshes of their
 # own: the station lights the eyes, and draws the veil see-through (its picture is how thick it is).
-# Her clips are keyed here: Sleep, Wake, Idle, Charge (four signs, while the ball is held), Release and Tell.
+# Her clips are keyed here, in two sets: the rest of her (Sleep, Wake, Idle, Charge, Release, Tell), and her
+# hands (HANDS: how they rest, a dozen signs, three ways of letting go, five things to do while she waits).
+# Her hands are carved, a puppet's: a piece to a bone, nothing that bends.
 import bpy, math, os, random
 import numpy as np
 from mathutils import Matrix, Vector, Euler, Quaternion
@@ -31,7 +33,7 @@ pi, sin, cos = math.pi, math.sin, math.cos
 
 BONES = ["root", "chest", "head", "eye_L", "eye_R", "veil_t", "veil_l", "veil_c", "veil_r", "hair_L", "hair_R"]
 for s in "LR":
-    BONES += [f"upper_{s}", f"fore_{s}", f"hand_{s}", f"thumb_{s}"]
+    BONES += [f"upper_{s}", f"fore_{s}", f"cuff_{s}", f"hand_{s}", f"thumb_{s}"]
     BONES += [f"f{i}{j}_{s}" for i in range(4) for j in "ab"]
 
 # ---------------------------------------------------------------- materials
@@ -144,12 +146,22 @@ def boards(u, v):
     return over(out, "#1a0f08", (((u * 9) % 1) < 0.05) * 1.0)
 
 def locks(u, v):
-    # (silver, in broad strands)
-    s = 0.5 + 0.5 * np.sin(u * 2 * pi * 7 + np.sin(v * 5) * 0.8)
-    t = 0.5 + 0.5 * np.sin(u * 2 * pi * 13 + 1)
-    a, b = rgb("#8f8aa6"), rgb("#f4f1fa")
-    k = np.clip(0.25 + 0.6 * s ** 0.8 + 0.2 * t, 0, 1)
+    # (silver: broad strands, with dark between them)
+    s = 0.5 + 0.5 * np.cos(u * 2 * pi * 6 + np.sin(v * 4) * 0.5)
+    t = 0.5 + 0.5 * np.cos(u * 2 * pi * 13 + 1 + v * 2)
+    a, b = rgb("#5d6472"), rgb("#f6f8fa")
+    k = np.clip(0.06 + 0.80 * s ** 0.9 + 0.22 * t, 0, 1)
     return [a[i] + (b[i] - a[i]) * k for i in range(3)]
+
+def carved(u, v):
+    # (a puppet's wood, painted: grain along it, the paint gone at the ends and in a few long scuffs)
+    grain = 0.5 + 0.5 * np.sin(u * 2 * pi * 5 + np.sin(v * 9 + u * 6) * 0.9)
+    out = flat(u, "#ecd2a4")
+    out = over(out, "#c99c63", 0.45 * grain ** 4)
+    end = np.minimum(v, 1 - v)
+    worn = smooth(0.075 + 0.03 * np.sin(u * 2 * pi * 3) + 0.015 * np.sin(u * 2 * pi * 7), end, 0.05)
+    scuff = smooth(0.05, np.abs(((u + 0.13) % 0.5) - 0.25) + 0.5 * np.maximum(0, np.abs(v - 0.55) - 0.16), 0.05)
+    return over(over(out, "#8a5630", worn * 0.95), "#a8733f", scuff * 0.5)
 
 M_WALL = mat("Backcloth", "#a5263c")
 M_SIDE = mat("SideWall", "#2c1838")
@@ -166,8 +178,8 @@ M_HOOD = mat("Hood", "#7f55d6")
 M_LINING = mat("Lining", "#22327e")
 M_ROBE = mat("Robe", "#9c1f74")
 M_VOID = mat("Void", "#000000")
-M_SKIN = mat("Skin", "#e2c4ae")
-M_NAIL = mat("Nail", "#c98f86", rough=0.4)
+M_CARVED = mat("Carved", image=picture("p_wood", 128, 256, carved), rough=0.6)
+M_JOINT = mat("Joint", "#7d4a26", rough=0.5)
 M_HAIR = mat("Hair", image=picture("p_hair", 256, 128, locks))
 M_BEAD = mat("Bead", "#e6e2f4", emit=0.12, rough=0.3)
 M_STONE = mat("Turquoise", "#25b8ae", emit=0.22, rough=0.3)
@@ -408,6 +420,7 @@ swag("SwagM", -0.165, 0.165, 0.046, 0.0175, M_TEAL)
 her = dict(to="her")
 HEAD = Vector((0, 0.262, 0.386))
 NECK = Vector((0, 0.292, 0.285))
+SPINES = {}  # (what's bent round, and the line down its middle)
 OWN = {}  # (how big a sheet is, so its picture keeps its shape and its sharpness: name -> metres across and up)
 
 # Under it all, going down behind the table
@@ -461,8 +474,8 @@ for s, x in (("L", -0.0285), ("R", 0.0285)):
     EYES[s] = Vector((x, y - 0.002, z))
     def oval(u, v, x=x, y=y, z=z):
         a, r = u * 2 * pi, 1 - v
-        return Vector((x + cos(a) * r * 0.0118, y - 0.0016 - 0.002 * (1 - r * r) + (abs(x + cos(a) * r * 0.0118) - abs(x)) * 0.35, z + sin(a) * r * 0.0265))
-    ob = grid(f"Eye{s}", 24, 3, oval, mat("Eye", "#c9f4ff", emit=1.0), closed=True, weight=f"eye_{s}", to="eyes")
+        return Vector((x + cos(a) * r * 0.0165, y - 0.0026 - 0.002 * (1 - r * r) + (abs(x + cos(a) * r * 0.0165) - abs(x)) * 0.35, z + sin(a) * r * 0.0325))
+    ob = grid(f"Eye{s}", 24, 3, oval, mat("Eye", "#c9f4ff", emit=1.0), closed=True, weight=f"eye_{s}", uv=lambda u, v: (0.5 + cos(u * 2 * pi) * (1 - v) * 0.5, 0.5 + sin(u * 2 * pi) * (1 - v) * 0.5), to="eyes")
 
 # The hood: a great soft egg with its front cut out, its cloth in a few bold folds, slumped at the back
 HX, HY, HZ = 0.137, 0.112, 0.128
@@ -491,25 +504,29 @@ def hem(u, w):
     m = (a + b) / 2
     out = (b - a).normalized()
     ang = w * 2 * pi
-    return m + out * cos(ang) * 0.0068 + Vector((0, -1, 0)) * sin(ang) * 0.0058
-make("HoodHem", [hem(i / 60, j / 8) for j in range(8) for i in range(60)], [[j * 60 + i, j * 60 + (i + 1) % 60, ((j + 1) % 8) * 60 + (i + 1) % 60, ((j + 1) % 8) * 60 + i] for j in range(8) for i in range(60)], M_HOOD, None, "head", to="her")
+    return m + out * cos(ang) * 0.0078 + Vector((0, -1, 0)) * sin(ang) * 0.0070
+# (rolled right round, its seam at the back of it where it isn't seen)
+SPINES["HoodHem"] = [(hood(i / 152, 0, 0.0075) + hood(i / 152, 0)) / 2 for i in range(152)]
+grid("HoodHem", 76, 12, lambda u, v: hem(u, 0.75 - v), M_HOOD, closed=True, weight="head", **her)
 
 # Her veil: one sheer sheet over the opening, longest in the middle, silver beads along its edge.
 # It hangs from the head by four bones, so it can sway and flutter
-VT, VW = HEAD.z + 0.073, 0.064
+VT, VW = HEAD.z + 0.079, 0.0585
+def folds(x):  # (soft folds down it, no two the same: 1 on a ridge, -1 in a hollow)
+    return 0.62 * cos(x * pi * 3.5 + 0.5) + 0.38 * cos(x * pi * 6.5 - 0.7)
 def veil(u, v):
     x = (u - 0.5) * 2
-    z0 = HEAD.z - 0.069 - 0.017 * (1 - abs(x)) + 0.003 * cos(x * pi * 5)
+    z0 = HEAD.z - 0.071 - 0.019 * (1 - abs(x)) + 0.0022 * folds(x)
     z = z0 + (VT - z0) * v
-    wide = VW * (1 - 0.30 * max(0, v - 0.55) ** 1.4 / 0.45 ** 1.4)
-    y = 0.166 + 0.018 * x * x + 0.010 * v ** 2
-    y -= 0.0026 * (1 - v) * cos(x * pi * 5)
+    wide = VW * (1 - 0.22 * max(0, v - 0.55) ** 1.4 / 0.45 ** 1.4)
+    y = 0.1645 + 0.013 * x * x + 0.008 * v ** 2 + 0.024 * v ** 6  # (its top's tucked in behind the hem)
+    y -= 0.0042 * (1 - 0.75 * v) * folds(x)
     return Vector((x * wide, y, z))
 def veil_w(u, v):
     k = min(1, max(0, (0.72 - v) / 0.72)) ** 1.2
     l, r = max(0, 1 - u * 2), max(0, u * 2 - 1)
     return {"veil_t": 1 - k, "veil_l": k * l, "veil_r": k * r, "veil_c": k * (1 - l - r)}
-grid("Veil", 24, 14, veil, mat("Veil", "#8a78a8"), weight=veil_w, to="veil")
+grid("Veil", 36, 14, veil, mat("Veil", "#8a78a8"), weight=veil_w, to="veil")
 for k in range(19):
     u = k / 18
     ball("Bead", veil(u, 0) + Vector((0, -0.0006, 0)), (0.0031, 0.0031, 0.0031), M_BEAD, seg=8, rows=6, weight=lambda _u, _v, u=u: veil_w(u, 0), **her)
@@ -517,11 +534,12 @@ for k in range(19):
 def hang(z, bone):  # (by height)
     k = min(1, max(0, 0.362 - z) / 0.12)
     return {"head": 1 - k, bone: k}
-# Her hair: one thick lock to a side, out of the hood and down over the cape
-def lock(name, side, path, radii, bone):
+# Her hair: five locks to a side, straight down out of the hood close by her face, and over the cape,
+# each its own length
+def lock(name, side, path, radii, bone, turn=0.0):
     pts = [Vector(p) for p in path]
     fine, rr = [], []
-    n = 17
+    n = 13
     for i in range(n + 1):  # (Catmull-Rom through them)
         t = i / n * (len(pts) - 1)
         k = min(int(t), len(pts) - 2)
@@ -536,12 +554,25 @@ def lock(name, side, path, radii, bone):
         s = d.cross(front).normalized()
         f = s.cross(d).normalized()
         a = u * 2 * pi
-        r = rr[i] * (1 + 0.10 * cos(a * 5))  # (a few grooves down it)
-        return fine[i] + s * cos(a) * r + f * sin(a) * r * 0.62
-    ob = grid(name, 25, n, at, M_HAIR, closed=True, weight=lambda u, v: hang(at(u, v).z, bone), uv=lambda u, v: (u, v), **her)
+        r = rr[i] * (1 + 0.17 * cos(a * 4 + turn))  # (a few grooves down it)
+        return fine[i] + s * cos(a) * r + f * sin(a) * r * 0.74
+    SPINES[name] = fine
+    ob = grid(name, 16, n, at, M_HAIR, closed=True, weight=lambda u, v: hang(at(u, v).z, bone), uv=lambda u, v: (u + turn / 6, v), **her)
 for side, s in ((-1, "L"), (1, "R")):
     x = lambda k: side * k
-    lock(f"Lock{s}", side, [(x(0.056), 0.226, 0.482), (x(0.063), 0.206, 0.428), (x(0.070), 0.186, 0.372), (x(0.074), 0.161, 0.325), (x(0.078), 0.161, 0.278), (x(0.086), 0.170, 0.232), (x(0.080), 0.166, 0.186)], [0.012, 0.0165, 0.0200, 0.0215, 0.0215, 0.0175, 0.0012], f"hair_{s}")
+    # (each: how far out at the hood and at its end, how far forward, where it ends, how thick)
+    for k, (x0, x1, y, z, thick, curl) in enumerate((
+        (0.0605, 0.0560, 0.1600, 0.258, 0.0080, -0.002),
+        (0.0690, 0.0660, 0.1560, 0.243, 0.0094, 0.002),
+        (0.0775, 0.0760, 0.1610, 0.264, 0.0084, 0.002),
+        (0.0650, 0.0610, 0.1690, 0.249, 0.0086, 0.002),
+        (0.0735, 0.0715, 0.1690, 0.274, 0.0086, -0.002),
+    )):
+        if s == "R":  # (and not the same both sides)
+            z, curl = z + (0.008, 0.011, -0.009, 0.010, -0.010)[k], curl * 0.6
+        at = lambda f: x0 + (x1 - x0) * f
+        lock(f"Lock{k}{s}", side, [(x(x0 * 0.80), 0.226, 0.462), (x(x0 * 0.92), y + 0.042, 0.428), (x(x0), y + 0.019, 0.380), (x(at(0.2)), y + 0.001, 0.338), (x(at(0.5)), y + 0.006, 0.310), (x(at(0.8)), y + 0.016, z + (0.310 - z) * 0.45), (x(x1 + curl), y + 0.021, z)],
+             [thick * 0.7, thick * 0.95, thick, thick * 1.05, thick * 1.0, thick * 0.80, 0.0009], f"hair_{s}", turn=k * 1.3)
 
 # The brooch at her throat: a turquoise in a scalloped gold setting, big
 BR = Vector((0, 0.186, 0.268))
@@ -557,48 +588,80 @@ SKEL = {}
 def arm(s):
     side = 1 if s == "R" else -1
     X = lambda x: side * x
-    shoulder, elbow, wrist = Vector((X(0.092), 0.290, 0.262)), Vector((X(0.152), 0.240, 0.196)), Vector((X(0.1145), 0.111, 0.180))
+    shoulder, elbow, wrist = Vector((X(0.092), 0.290, 0.262)), Vector((X(0.163), 0.266, 0.200)), Vector((X(0.1230), 0.148, 0.180))
     # A hand modelled flat, palm down, pointing out of the cupboard, then turned up on its edge
     # with its palm to the ball
-    M = Matrix.Translation(wrist) @ Matrix.Rotation(math.radians(-62 * side), 4, "Z") @ Matrix.Rotation(math.radians(76 * side), 4, "Y")
+    M = Matrix.Translation(wrist) @ Matrix.Rotation(math.radians(-43 * side), 4, "Z") @ Matrix.Rotation(math.radians(76 * side), 4, "Y")
     turnM = M.to_3x3()
-    SKEL[s] = dict(shoulder=shoulder, elbow=elbow, wrist=wrist, knuckles=M @ Vector((0, -0.030, 0)), fingers=[], thumb=None, axis=(turnM @ Vector((1, 0, 0))).normalized(), up=(turnM @ Vector((0, 0, 1))).normalized(), aim=(turnM @ Vector((0, -1, 0))).normalized())
+    SKEL[s] = dict(shoulder=shoulder, elbow=elbow, wrist=wrist, knuckles=M @ Vector((0, -0.036, 0)), fingers=[], thumb=None, axis=(turnM @ Vector((1, 0, 0))).normalized(), up=(turnM @ Vector((0, 0, 1))).normalized(), aim=(turnM @ Vector((0, -1, 0))).normalized())
     parts = []
     def put(ob):
         ob.data.transform(M)
         parts.append(ob)
     aim = Vector((0, -1, 0))
-    put(tube(f"Palm{s}", [(0, 0.004, 0), (0, -0.010, 0.001), (0, -0.024, 0.001), (0, -0.031, 0)], [0.0088, 0.0135, 0.0155, 0.0140], M_SKIN, seg=16, squash=0.52, weight=f"hand_{s}", **her))
-    lengths = [0.034, 0.039, 0.037, 0.029]
+    # Carved, a piece to a bone and nothing that bends: a palm, two pieces to a finger, and between
+    # them the balls they turn on, showing
+    def piece(name, a, b, wide, thick, bone, squarish=2.0, seg=14):
+        """a turned and tapered piece from a to b: wide and thick are its half-measures along it"""
+        a, b = Vector(a), Vector(b)
+        d = (b - a).normalized()
+        out = d.cross(Vector((0, 0, 1))).normalized()
+        up = out.cross(d).normalized()
+        n = len(wide) + 1
+        def at(u, v):
+            i = round(v * n)
+            if i in (0, n):
+                return a if i == 0 else b
+            f = (0.0, *[k / (n - 2) for k in range(1, n - 2)], 1.0)[i - 1]
+            c, q = cos(u * 2 * pi), sin(u * 2 * pi)
+            e = 2 / squarish
+            return a.lerp(b, f) + out * wide[i - 1] * abs(c) ** e * (1 if c > 0 else -1) + up * thick[i - 1] * abs(q) ** e * (1 if q > 0 else -1)
+        put(grid(name, seg, n, at, M_CARVED, closed=True, weight=bone, **her))
+    def joint(name, at, r, bone):
+        put(ball(name, at, (r, r, r), M_JOINT, seg=10, rows=7, weight=bone, **her))
+    joint(f"WristJoint{s}", (0, 0.001, 0), 0.0092, f"hand_{s}")
+    w = [0.0085, 0.0120, 0.0162, 0.0172, 0.0166, 0.0140]
+    piece(f"Palm{s}", (0, -0.0055, 0), (0, -0.0345, 0), w, [0.0058, 0.0074, 0.0078, 0.0072, 0.0064, 0.0050], f"hand_{s}", squarish=2.7, seg=20)
+    lengths = [0.040, 0.0455, 0.0435, 0.0350]
     for i in range(4):  # from the first finger to the little one
-        base = Vector((-side * (0.0112 - i * 0.0075), -0.0295 + (0.002 if i == 3 else 0), 0.0008))
-        way = Vector((-side * (0.12 - i * 0.09), -1, 0)).normalized()
+        base = Vector((-side * (0.01275 - i * 0.0085), -0.0385 + (0.0035 if i == 3 else 0.001 if i == 0 else 0), 0))
+        way = Vector((-side * (0.10 - i * 0.075), -1, 0)).normalized()
         l = lengths[i]
-        mid = base + way * l * 0.5 + Vector((0, 0, 0.0014))
-        end = base + way * l + Vector((0, 0, -0.0050))
+        mid = base + way * l * 0.52 + Vector((0, 0, 0.0016))
+        end = base + way * l + Vector((0, 0, -0.0035))
         a, b = f"f{i}a_{s}", f"f{i}b_{s}"
-        put(tube(f"Finger{i}{s}", [base, base.lerp(mid, 0.5) + Vector((0, 0, 0.0005)), mid, mid.lerp(end, 0.5) + Vector((0, 0, 0.0004)), end], [0.0054, 0.0049, 0.0049, 0.0044, 0.0034], M_SKIN, seg=10, weights=[{f"hand_{s}": 0.6, a: 0.4}, {a: 1}, {a: 0.5, b: 0.5}, {b: 1}, {b: 1}], **her))
+        size = 0.90 if i == 3 else 1.0
+        joint(f"Knuckle{i}{s}", base, 0.0046 * size, f"hand_{s}")
+        d = (mid - base).normalized()
+        piece(f"Finger{i}{s}", base + d * 0.0025, mid - d * 0.0024, [k * size for k in (0.0040, 0.0055, 0.0056, 0.0051, 0.0038)], [k * size for k in (0.0040, 0.0055, 0.0056, 0.0051, 0.0038)], a)
+        joint(f"Joint{i}{s}", mid, 0.0042 * size, a)
         d = (end - mid).normalized()
-        put(ball(f"Nail{i}{s}", end - d * 0.0005 + Vector((0, 0, 0.0022)), (0.0026, 0.0040, 0.0013), M_NAIL, seg=8, rows=6, weight=b, **her))
+        piece(f"Tip{i}{s}", mid + d * 0.0023, end, [k * size for k in (0.0038, 0.0051, 0.0050, 0.0042, 0.0026)], [k * size for k in (0.0038, 0.0051, 0.0050, 0.0042, 0.0026)], b)
         SKEL[s]["fingers"].append((M @ base, M @ mid, M @ end))
         if (s, i) in (("R", 0), ("R", 2), ("L", 0), ("L", 1), ("L", 2)):
-            at = base.lerp(mid, 0.55) + Vector((0, 0, 0.0004))
-            put(ring(f"Ring{i}{s}", at, (mid - base).normalized(), 0.0051, 0.0014, M_BRASS, seg=16, weight=a, **her))
+            at = base.lerp(mid, 0.56)
+            put(ring(f"Ring{i}{s}", at, (mid - base).normalized(), 0.0060, 0.0015, M_BRASS, seg=16, weight=a, **her))
             stone = {("R", 0): M_RUBY, ("L", 1): M_ONYX, ("R", 2): M_STONE, ("L", 0): M_STONE}.get((s, i))
             if stone:
-                put(ball(f"Gem{i}{s}", at + Vector((0, 0, 0.0062)), (0.0038, 0.0038, 0.0026), stone, seg=10, rows=6, weight=a, **her))
-    base, mid, end = Vector((-side * 0.0105, -0.010, 0)), Vector((-side * 0.0205, -0.020, -0.001)), Vector((-side * 0.0235, -0.034, -0.003))
-    put(tube(f"Thumb{s}", [base, mid, end], [0.0066, 0.0056, 0.0038], M_SKIN, seg=10, weights=[{f"hand_{s}": 0.7, f"thumb_{s}": 0.3}, {f"thumb_{s}": 1}, {f"thumb_{s}": 1}], **her))
-    put(ball(f"ThumbNail{s}", end + Vector((0, 0, 0.0026)), (0.0029, 0.0042, 0.0014), M_NAIL, seg=8, rows=6, weight=f"thumb_{s}", **her))
+                put(ball(f"Gem{i}{s}", at + Vector((0, 0, 0.0072)), (0.0040, 0.0040, 0.0028), stone, seg=10, rows=6, weight=a, **her))
+    base, mid, end = Vector((-side * 0.0165, -0.0135, -0.0005)), Vector((-side * 0.0262, -0.0265, -0.0015)), Vector((-side * 0.0288, -0.0430, -0.0045))
+    joint(f"ThumbRoot{s}", base, 0.0052, f"hand_{s}")
+    d = (mid - base).normalized()
+    piece(f"ThumbA{s}", base + d * 0.0034, mid - d * 0.0032, (0.0036, 0.0056, 0.0056, 0.0050, 0.0034), (0.0036, 0.0056, 0.0056, 0.0050, 0.0034), f"thumb_{s}")
+    joint(f"ThumbJoint{s}", mid, 0.0044, f"thumb_{s}")
+    d = (end - mid).normalized()
+    piece(f"ThumbB{s}", mid + d * 0.0030, end, (0.0032, 0.0050, 0.0048, 0.0038, 0.0022), (0.0032, 0.0050, 0.0048, 0.0038, 0.0022), f"thumb_{s}")
     SKEL[s]["thumb"] = (M @ base, M @ end)
-    # The wrist, in a dark under-sleeve
-    tube(f"Wrist{s}", [elbow.lerp(wrist, 0.5), elbow.lerp(wrist, 0.93)], [0.0135, 0.0125], M_LINING, seg=12, weights=[{f"fore_{s}": 1}, {f"fore_{s}": 0.6, f"hand_{s}": 0.4}], **her)
+    # The arm it's on, a turned peg out of a dark under-sleeve, cupped to the ball
+    d = (wrist - elbow).normalized()
+    tube(f"Peg{s}", [elbow.lerp(wrist, 0.60), wrist - d * 0.017, wrist - d * 0.0085], [0.0078, 0.0080, 0.0086], M_JOINT, seg=12, weight=f"fore_{s}", **her)
+    tube(f"Wrist{s}", [elbow.lerp(wrist, 0.35), elbow.lerp(wrist, 0.76)], [0.0140, 0.0128], M_LINING, seg=12, weight=f"fore_{s}", **her)
     # The sleeve. Its rings hang: each is longer underneath than on top
     way = (wrist - elbow).normalized()
-    line = [shoulder, shoulder.lerp(elbow, 0.45), elbow + Vector((0, 0, 0.004)), elbow.lerp(wrist, 0.35), elbow.lerp(wrist, 0.62), elbow.lerp(wrist, 0.86)]
-    rad = [0.030, 0.037, 0.038, 0.037, 0.0385, 0.041]
+    line = [shoulder, shoulder.lerp(elbow, 0.45), elbow + Vector((0, 0, 0.004)), elbow.lerp(wrist, 0.26), elbow.lerp(wrist, 0.47), elbow.lerp(wrist, 0.66)]
+    rad = [0.030, 0.035, 0.035, 0.034, 0.0355, 0.038]
     hang = [1.0, 1.0, 1.0, 1.04, 1.10, 1.14]
-    wts = [{f"upper_{s}": 0.6, "chest": 0.4}, {f"upper_{s}": 1}, {f"upper_{s}": 0.5, f"fore_{s}": 0.5}, {f"fore_{s}": 1}, {f"fore_{s}": 1}, {f"fore_{s}": 1}]
+    wts = [{f"upper_{s}": 0.6, "chest": 0.4}, {f"upper_{s}": 1}, {f"upper_{s}": 0.5, f"fore_{s}": 0.5}, {f"fore_{s}": 0.7, f"cuff_{s}": 0.3}, {f"cuff_{s}": 1}, {f"cuff_{s}": 1}]
     n = len(line) - 1
     def sleeve(u, t, off=0.0):
         """t: 0 at her shoulder, 1 at the cuff"""
@@ -626,13 +689,13 @@ def arm(s):
                 out[name] = out.get(name, 0) + val * m
         return out
     grid(f"Sleeve{s}", 26, 14, lambda u, v: sleeve(u, v), M_ROBE, closed=True, flip=True, weight=lambda u, v: sleeve_w(v), **her)
-    grid(f"SleeveInside{s}", 28, 5, lambda u, v: sleeve(u, 1 - v * 0.4, -0.0035), M_LINING, closed=True, flip=True, weight=f"fore_{s}", **her)
+    grid(f"SleeveInside{s}", 28, 5, lambda u, v: sleeve(u, 1 - v * 0.4, -0.0035), M_LINING, closed=True, flip=True, weight=lambda u, v: sleeve_w(1 - v * 0.4), **her)
     # (its border runs round it, a little in from the edge)
     ribbon(f"Cuff{s}", 0.27, lambda u, v: sleeve(side * (0.25 - u) if side > 0 else u - 0.75, 0.985 - 0.235 * v, 0.0018 + 0.001 * sin(v * pi)), lambda u, v: sleeve_w(0.985 - 0.235 * v), 40)
     edge = [sleeve(k / 28, 1, -0.0016) for k in range(28)]
     mid = sum(edge, Vector()) / 28
     verts = [c + (c - mid).normalized() * cos(j / 8 * 2 * pi) * 0.0034 + way * sin(j / 8 * 2 * pi) * 0.0030 for j in range(8) for c in edge]
-    make(f"CuffHem{s}", verts, [[j * 28 + k, j * 28 + (k + 1) % 28, ((j + 1) % 8) * 28 + (k + 1) % 28, ((j + 1) % 8) * 28 + k] for j in range(8) for k in range(28)], M_LINING, None, f"fore_{s}", to="her")
+    make(f"CuffHem{s}", verts, [[j * 28 + k, j * 28 + (k + 1) % 28, ((j + 1) % 8) * 28 + (k + 1) % 28, ((j + 1) % 8) * 28 + k] for j in range(8) for k in range(28)], M_LINING, None, f"cuff_{s}", to="her")
 arm("L")
 arm("R")
 
@@ -673,6 +736,10 @@ for ob in GROUPS["room"] + GROUPS["her"] + GROUPS["eyes"] + GROUPS["veil"]:
     within = ob.name.startswith(("HoodInside", "SleeveInside"))
     score = 0
     for p in ob.data.polygons:
+        if ob.name in SPINES:
+            want = p.center - min(SPINES[ob.name], key=lambda q: (q - p.center).length_squared)
+            score += p.area * (1 if p.normal.dot(want) > 0 else -1)
+            continue
         want = Vector((0, 0.18, 0.28)) - p.center if walls else Vector((0, -1, 0)) if flat_ else (p.center - c) * (-1 if within else 1)
         score += p.area * (1 if p.normal.dot(want) > 0 else -1)
     area = sum(p.area for p in ob.data.polygons)
@@ -682,12 +749,16 @@ for ob in GROUPS["room"] + GROUPS["her"] + GROUPS["eyes"] + GROUPS["veil"]:
 
 # ---------------------------------------------------------------- the light, baked
 
-OWN.update({"Hood": (0.80, 0.27, 0.8), "Cape": (0.80, 0.12, 0.9), "HoodHem": (0.6, 0.04, 0.8), "SleeveL": (0.25, 0.19, 0.9), "SleeveR": (0.25, 0.19, 0.9), "Table": (1.35, 0.26, 1.0),
+OWN.update({"Hood": (0.80, 0.27, 0.8), "Cape": (0.80, 0.12, 0.9), "HoodHem": (0.56, 0.046, 1.1), "SleeveL": (0.25, 0.19, 0.9), "SleeveR": (0.25, 0.19, 0.9), "Table": (1.35, 0.26, 1.0),
             "BackCloth": (0.8, 0.56, 0.8), "Drape-1": (0.18, 0.56, 0.9), "Drape1": (0.18, 0.56, 0.9), "SwagL": (0.36, 0.11, 0.9), "SwagR": (0.36, 0.11, 0.9), "SwagM": (0.36, 0.09, 0.9)})
-for k in ("LockL", "LockR"):
-    OWN[k] = (0.13, 0.27, 1.0)
+for k in range(5):
+    OWN[f"Lock{k}L"] = OWN[f"Lock{k}R"] = (0.055, 0.30, 1.15)
+# (which part each point's of, kept in the .blend to measure what goes through what by)
+PARTS = [("Lock",), ("Sleeve", "BandCuff", "CuffHem"), ("Palm", "Finger", "Tip", "Joint", "Knuckle", "Thumb", "Ring", "Gem", "Wrist", "Peg"), ("Body", "Cape", "BandCape", "Brooch", "Scallop", "Stone"), ("Hood",)]
 def join(obs, name):
     for n, ob in enumerate(obs):
+        kind = next((i + 1 for i, starts in enumerate(PARTS) if ob.name.startswith(starts)), 0)
+        ob.data.attributes.new("part", "INT", "POINT").data.foreach_set("value", [kind] * len(ob.data.vertices))
         ob.data.uv_layers.new(name="own")
         src, own = ob.data.uv_layers["src"].data, ob.data.uv_layers["own"].data
         w, h, k = (*OWN.get(ob.name, (0, 0)), 3.0)[:3]
@@ -709,7 +780,7 @@ def join(obs, name):
     # (more of the picture for what's looked at, less for what faces away; and cloth with a picture
     # of its own is laid out flat and square, at the size it really is)
     me, uv, own = ob.data, ob.data.uv_layers["UVMap"].data, ob.data.uv_layers["own"].data
-    close = {"Skin": 1.4, "Nail": 2.6, "Ruby": 1.5, "Onyx": 1.5, "Turquoise": 1.8, "Bead": 2.4, "Brass": 2.0, "Void": 0.05, "SideWall": 0.6, "DarkWood": 0.6}
+    close = {"Carved": 1.9, "Joint": 1.5, "Ruby": 1.5, "Onyx": 1.5, "Turquoise": 1.8, "Bead": 2.4, "Brass": 2.0, "Void": 0.05, "SideWall": 0.6, "DarkWood": 0.6}
     def size(p, at):
         c = [at(i) for i in p.loop_indices]
         return abs(sum(c[i][0] * c[(i + 1) % len(c)][1] - c[(i + 1) % len(c)][0] * c[i][1] for i in range(len(c)))) / 2
@@ -792,6 +863,36 @@ def bake(ob, size, called="Light"):
     image.pack()
     return image
 pictures = {room: bake(room, 1024), teller: bake(teller, 1536)}
+def tinted(image, size, material, tint, amount):
+    """Takes back some of the colour the light's given one of her materials, for one of its own: the
+    violet turns silver hair pink, and the red cloth turns her hands to brick"""
+    for m in GLOWING:
+        GLOWING[m].default_value = 0
+    p = next(n for n in material.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    link = p.inputs["Emission Color"].links
+    for l in list(link):
+        material.node_tree.links.remove(l)
+    p.inputs["Emission Color"].default_value = (1, 1, 1, 1)
+    where = bpy.data.images.new("where", size, size, float_buffer=True)
+    for m in teller.data.materials:
+        t = m.node_tree.nodes.new("ShaderNodeTexImage")
+        t.image = where
+        m.node_tree.nodes.active = t
+    GLOWING[material].default_value = 1
+    scene.render.bake.margin = 3
+    bpy.ops.object.bake(type="EMIT", use_clear=True)
+    GLOWING[material].default_value = 0
+    a, px = np.empty(size * size * 4, np.float32), np.empty(size * size * 4, np.float32)
+    where.pixels.foreach_get(a)
+    image.pixels.foreach_get(px)
+    k = np.clip(a.reshape(-1, 4)[:, :1], 0, 1)
+    px = px.reshape(-1, 4)
+    grey = px[:, :3] @ np.array([[0.34], [0.46], [0.20]], np.float32)
+    px[:, :3] += (np.clip(grey * np.array([tint], np.float32), 0, 1) - px[:, :3]) * amount * k
+    image.pixels.foreach_set(px.ravel())
+    image.pack()
+tinted(pictures[teller], 1536, M_HAIR, (1.04, 1.06, 1.10), 0.72)
+tinted(pictures[teller], 1536, M_CARVED, (1.30, 1.02, 0.68), 0.62)
 # (and what the ball alone lights, when it's charged: the station adds it on, as much as it likes)
 for l in bpy.data.objects:
     if l.type == "LIGHT":
@@ -833,13 +934,24 @@ veil_ob = GROUPS["veil"][0]
 eyes.hide_render = veil_ob.hide_render = False
 rng = np.random.default_rng(7)
 def gauze(u, v):
+    # (a net of fine thread on the slant, the folds thick on their ridges, a woven edge all round,
+    # and a few sparks sewn in)
     x = (u - 0.5) * 2
-    k = 0.36 + 0.13 * (0.5 - 0.5 * np.cos(x * pi * 5)) ** 2 + 0.05 * np.sin(x * 31 + v * 2) + 0.22 * smooth(0.05, v, 0.05) + 0.10 * smooth(0.12, 1 - v, 0.2)
-    for _ in range(40):
-        sx, sy, r = rng.random(), rng.random(), 0.004 + 0.005 * rng.random()
-        k = np.maximum(k, 0.95 * smooth(r, np.hypot((u - sx), (v - sy) * 1.15), 0.005))
+    ridge = 0.62 * np.cos(x * pi * 3.5 + 0.5) + 0.38 * np.cos(x * pi * 6.5 - 0.7)
+    across, up = u * 0.117, v * 0.158
+    pitch = 0.0062
+    a, b = (across + up) / pitch, (across - up) / pitch
+    net = np.maximum(np.cos(a * 2 * pi), np.cos(b * 2 * pi)) * 0.5 + 0.5
+    k = 0.40 + 0.17 * ridge + 0.26 * (net ** 5 - 0.25)
+    edge = np.minimum(np.minimum(u, 1 - u) * 0.117, v * 0.158)
+    k = np.maximum(k, 0.88 * smooth(0.0042, edge, 0.0016))
+    k = k + 0.12 * smooth(0.18, 1 - v, 0.3)
+    for _ in range(26):
+        sx, sy, q = rng.random(), rng.random(), 0.0011 + 0.0006 * rng.random()
+        k = np.maximum(k, 1.0 * smooth(q, np.hypot((u - sx) * 0.117, (v - sy) * 0.158), 0.0008))
+    k = np.clip(k, 0.12, 1)
     return [k, k, k]
-m = mat("Gauze", image=picture("VeilThickness", 256, 256, gauze))
+m = mat("Gauze", image=picture("VeilThickness", 512, 512, gauze))
 next(n for n in m.node_tree.nodes if n.type == "UVMAP").uv_map = "UVMap"
 veil_ob.data.uv_layers["src"].name = "UVMap"
 veil_ob.data.materials.clear()
@@ -891,16 +1003,31 @@ for s in "LR":
     k = SKEL[s]
     bone(f"upper_{s}", k["shoulder"], k["elbow"], "chest")
     bone(f"fore_{s}", k["elbow"], k["wrist"], f"upper_{s}")
+    bone(f"cuff_{s}", k["elbow"].lerp(k["wrist"], 0.55), k["elbow"].lerp(k["wrist"], 0.70), f"fore_{s}")  # (her sleeve falls back when her arm's up)
     bone(f"hand_{s}", k["wrist"], k["knuckles"], f"fore_{s}")
     for i, (a, m, e) in enumerate(k["fingers"]):
         bone(f"f{i}a_{s}", a, m, f"hand_{s}")
         bone(f"f{i}b_{s}", m, e, f"f{i}a_{s}")
     bone(f"thumb_{s}", *k["thumb"], f"hand_{s}")
     bone(f"reach_{s}", k["wrist"], k["knuckles"], None, deform=False)
+    m = k["shoulder"].lerp(k["wrist"], 0.45)
+    out = (k["elbow"] - m) - (k["wrist"] - k["shoulder"]).normalized() * (k["elbow"] - m).dot((k["wrist"] - k["shoulder"]).normalized())
+    bone(f"pole_{s}", k["elbow"] + out.normalized() * 0.3, k["elbow"] + out.normalized() * 0.32, None, deform=False)
 bpy.ops.object.mode_set(mode="POSE")
 for s in "LR":
     c = rig.pose.bones[f"fore_{s}"].constraints.new("IK")
     c.target, c.subtarget, c.chain_count = rig, f"reach_{s}", 2
+    c.pole_target, c.pole_subtarget = rig, f"pole_{s}"
+    # (turned till her elbow's where it was modelled)
+    best = None
+    for degrees in range(-180, 180, 2):
+        c.pole_angle = math.radians(degrees)
+        bpy.context.view_layer.update()
+        off = (rig.pose.bones[f"fore_{s}"].head - SKEL[s]["elbow"]).length
+        if best is None or off < best[0]:
+            best = (off, degrees)
+    c.pole_angle = math.radians(best[1])
+    print(f"ELBOW {s}: {best[0] * 1000:.2f} mm out at {best[1]}")
     c = rig.pose.bones[f"hand_{s}"].constraints.new("COPY_ROTATION")
     c.target, c.subtarget = rig, f"reach_{s}"
 for p in rig.pose.bones:
@@ -916,18 +1043,20 @@ FPS = 24
 scene.render.fps = FPS
 rig.animation_data_create()
 VEIL = ["veil_l", "veil_c", "veil_r"]
-KEYED = ["root", "chest", "head", "eye_L", "eye_R", "veil_t", *VEIL, "hair_L", "hair_R", "reach_L", "reach_R"] + [f"thumb_{s}" for s in "LR"] + [f"f{i}{j}_{s}" for s in "LR" for i in range(4) for j in "ab"]
+KEYED = ["root", "chest", "head", "eye_L", "eye_R", "veil_t", *VEIL, "hair_L", "hair_R", "reach_L", "reach_R", "pole_L", "pole_R", "cuff_L", "cuff_R"] + [f"thumb_{s}" for s in "LR"] + [f"f{i}{j}_{s}" for s in "LR" for i in range(4) for j in "ab"]
 def rest(name):
     return arm_data.bones[name].matrix_local.to_3x3()
 def turn(x=0, y=0, z=0):
     """degrees about the parlour's own axes: +x bows forward, +z turns her to our right"""
     return Euler([math.radians(v) for v in (x, y, z)]).to_quaternion()
-def pose(frame, at, **p):
+def pose(frame, at, _wrists=True, **p):
     """at: how each part is, over how it's modelled"""
     full = {**REST, **at, **p}
     # (what hangs from her head hangs straight, more or less, however it's bowed)
     bow = full["chest"][0] + full["head"][0]
     for name in KEYED:
+        if name.startswith(("reach", "cuff")) and not _wrists:
+            continue
         pb = rig.pose.bones[name]
         rot, move, size = Quaternion(), Vector(), Vector((1, 1, 1))
         if name in ("root", "chest", "head"):
@@ -942,6 +1071,14 @@ def pose(frame, at, **p):
             rot = turn(-0.12 * bow + full["stir"][VEIL.index(name)], 0, 0)
         elif name.startswith("hair"):
             rot = turn(-0.7 * bow + full["hair"], (-1 if name[-1] == "R" else 1) * full["lift"], 0)
+        elif name.startswith("cuff"):
+            slide, k = full[name]
+            move = (SKEL[name[-1]]["elbow"] - SKEL[name[-1]]["wrist"]).normalized() * slide
+            size = Vector((k, 1, k))
+        elif name.startswith("pole"):
+            m = 1 if name[-1] == "R" else -1
+            x, y, z = full["elbows"]
+            move = Vector((x * m, y, z))
         elif name.startswith("reach"):
             s = name[-1]
             m = 1 if s == "R" else -1
@@ -954,7 +1091,8 @@ def pose(frame, at, **p):
             s = name[-1]
             curl = full["fingers_" + s][4] if name.startswith("thumb") else full["fingers_" + s][int(name[1])] * (1 if name[2] == "a" else 0.8)
             rot = Quaternion(SKEL[s]["axis"], math.radians(curl))
-            fan = -1.6 * full["fan"] if name.startswith("thumb") else full["fan"] * (int(name[1]) - 1.5) / 1.5 if name[2] == "a" else 0
+            fans = full["fan"] if isinstance(full["fan"], tuple) else (full["fan"],) * 5
+            fan = -1.6 * fans[4] if name.startswith("thumb") else fans[int(name[1])] * (int(name[1]) - 1.5) / 1.5 if name[2] == "a" else 0
             rot = Quaternion(SKEL[s]["up"], math.radians(fan * (1 if s == "R" else -1))) @ rot
         r = rest(name)
         pb.rotation_quaternion = (r.inverted().to_quaternion() @ rot @ r.to_quaternion())
@@ -977,7 +1115,7 @@ def both(at, fingers, palm):
     return dict(hand_L=(at, fingers, palm), hand_R=(at, fingers, palm))
 def fingers(*curl):
     return dict(fingers_L=curl, fingers_R=curl)
-REST = dict(root=(0, 0, 0), chest=(0, 0, 0), head=(0, 0, 0), eye_L=1.0, eye_R=1.0, veil=(0, 0), stir=(0, 0, 0), hair=0, lift=0, fan=0,
+REST = dict(root=(0, 0, 0), chest=(0, 0, 0), head=(0, 0, 0), eye_L=1.0, eye_R=1.0, veil=(0, 0), stir=(0, 0, 0), hair=0, lift=0, fan=0, elbows=(0, 0, 0), cuff_L=(0, 1), cuff_R=(0, 1),
             hand_L=(0, 0, 0, 0, 0, 0), hand_R=(0, 0, 0, 0, 0, 0), fingers_L=(0, 0, 0, 0, 0), fingers_R=(0, 0, 0, 0, 0))
 def clip(name):
     a = bpy.data.actions.new(name)
@@ -988,6 +1126,8 @@ def clip(name):
 SHUT = (0.9, 0.015)
 ASLEEP = dict(chest=(4, 0, 0), chest_at=(0, 0, -0.003), head=(15, 5, 5), veil=(8, 0), stir=(5, 5, 5), eye_L=SHUT, eye_R=SHUT, fingers_L=(5, 6, 6, 5, 2), fingers_R=(5, 6, 5, 6, 2),
               hand_L=(0.004, 0.004, -0.004, 0, 0, 0), hand_R=(0.004, 0.004, -0.004, 0, 0, 0))
+# Two sets of clips. These are the rest of her: head, eyes, veil and hair. Her arms' are after them (named
+# "Arms..." or listed in HANDS), so that any of those can be played over any of these
 clip("Sleep")
 pose(0, ASLEEP); pose(48, ASLEEP, chest=(3, 0, 0), chest_at=(0, 0, 0), head=(13.5, 5, 5), stir=(3, 2, 3)); pose(96, ASLEEP)
 
@@ -1012,76 +1152,213 @@ def breathe(f):
     slow = sin((f - 14) / 192 * 2 * pi * 2)
     return dict(chest=(0.7 * k, 0, 0), chest_at=(0, 0, 0.0012 * k), stir=(1.6 * slow, 2.2 * sin((f - 20) / 192 * 4 * pi), 1.6 * sin((f - 26) / 192 * 4 * pi)), veil=(0.8 * slow, 0), hair=0.8 * slow)
 sways = {0: (0, 0, 0), 40: (1.5, 4, 4), 88: (0, -3, -5), 130: (2, -6, -2), 160: (0, 2, 2), 192: (0, 0, 0)}
-beats = sorted({*sways, *range(0, 193, 12), 54, 56, 58, 146, 148, 150, 153, *range(66, 84, 2), *range(100, 118, 2)})
+beats = sorted({*sways, *range(0, 193, 12), 54, 56, 58, 146, 148, 150, 153})
 def between(f):
     ks = sorted(sways)
     for a, c in zip(ks, ks[1:]):
         if a <= f <= c:
             t = (f - a) / (c - a); t = t * t * (3 - 2 * t)
             return tuple(sways[a][i] + (sways[c][i] - sways[a][i]) * t for i in range(3))
-def drum(f, start):
-    # (each finger up and down in 6 frames, 3 after the one before it; the little one first)
-    out = []
-    for i in range(4):
-        k = f - start - (3 - i) * 3
-        out.append(-15 * sin(k / 6 * pi) if 0 < k < 6 else 0)
-    return (*out, 0)
 for f in beats:
     shut = (1.05, 0.05) if f in (56, 148) else 1.0
-    pose(f, REST, **breathe(f), head=between(f), eye_L=shut, eye_R=shut, fingers_R=drum(f, 66), fingers_L=drum(f, 100))
+    pose(f, REST, **breathe(f), head=between(f), eye_L=shut, eye_R=shut)
 
-# Reading the ball, while it's held: 3 s, played by how far the charge has got (the station winds it on).
-# She makes four signs with her hands, each quicker than the last, and draws them in over the ball. The
-# signs are made up: a star, a roof, two bars and a ring
+# Reading the ball, while it's held: 3 s, played by how far the charge has got (the station winds it on)
 clip("Charge")
-SIGNS = [
-    # (from, to, the hands)
-    (7, 23, dict(both((0.092, 0.132, 0.256), (0.20, -0.10, 1), (0, -1, -0.1)), **fingers(-6, -6, -6, -6, 0), fan=17)),
-    (27, 40, dict(both((0.060, 0.126, 0.268), (-0.74, 0.05, 0.68), (0, 1, 0)), **fingers(0, 0, 0, 0, 0), fan=0)),
-    (43, 53, dict(hand_R=((0.050, 0.116, 0.318), (-1, 0, 0.04), (0, 1, 0)), hand_L=((0.050, 0.131, 0.268), (-1, 0, 0.04), (0, 1, 0)), **fingers(0, 0, 0, 0, 0), fan=0)),
-    (55.5, 63, dict(both((0.084, 0.106, 0.215), (0.02, -0.05, 1), (-1, -0.25, 0)), **fingers(24, 24, 24, 24, 14), fan=9)),
-]
-GATHER = dict(both((0.066, 0.106, 0.268), (-0.75, -0.15, 0.55), (-0.2, -0.3, -1)), **fingers(38, 40, 42, 44, 20), fan=0)
-def charged(f):
+def charged(f, flutter=1.0):
     k = f / 72
     w = f * 0.62
-    flap = 1.0 + 4.0 * k
+    flap = (1.0 + 4.0 * k) * flutter
     eye = 0.80 if f < 20 else 0.80 + 0.46 * ((f - 20) / 52) ** 1.4
-    return dict(chest=(1 + 3 * k, 0, 0), chest_at=(0, 0, 0.006 * k), head=(2 + 3 * k, 0, 1.5 * sin(w * 0.5)), eye_L=(1 + 0.14 * k, eye), eye_R=(1 + 0.14 * k, eye),
-                veil=(-1 - 7 * k + 0.4 * flap * sin(w), 0), stir=tuple(-2 - 7 * k + flap * sin(w - i * 1.2) for i in range(3)), hair=-6 * k + 0.4 * flap * sin(w + 1), lift=11 * k ** 1.3)
-pose(0, REST)
-at_rest = {k: REST[k] for k in ("hand_L", "hand_R", "fingers_L", "fingers_R", "fan")}
-for a, c, sign in SIGNS:
-    for f in range(int(a), int(c) + 1, 4):
-        # (each settles a little after it's struck)
-        pose(f, {**charged(f), **sign})
-    pose(c, {**charged(c), **sign})
-for f in (66, 69, 72):
-    pose(f, {**charged(f), **GATHER})
-
-# ...and let go: her hands thrown open, her veil and hair blown back; then she sits back from it
+    # (her hair stirs, but keeps back against her: her arms are in front of it)
+    return dict(chest=(1.2 + 1.6 * k, 0, 0), chest_at=(0, 0, 0.004 * k), head=(2 + 3 * k, 0, 1.5 * flutter * sin(w * 0.5)), eye_L=(1 + 0.14 * k, eye), eye_R=(1 + 0.14 * k, eye),
+                veil=(-1 - 7 * k + 0.4 * flap * sin(w), 0), stir=tuple(-2 - 7 * k + flap * sin(w - i * 1.2) for i in range(3)), hair=1.5 * k + 0.5 * k * flutter * sin(w + 1), lift=-1.5 * k + 0.8 * k * flutter * sin(w))
+for f in range(0, 73, 2):
+    pose(f, {**REST, **charged(f)})
+# ...and let go: her veil and hair blown back; then she sits back from it
 clip("Release")
-OPEN = dict(both((0.103, 0.120, 0.282), (0.62, -0.30, 0.85), (-0.1, -1, 0.1)), **fingers(-9, -9, -9, -9, -4), fan=20)
-SAT = dict(chest=(1, 0, 0), head=(3, 3, 0), eye_L=(1.06, 1.12), eye_R=(1.06, 1.12), hand_L=(0.030, 0.012, -0.004, 0, 0, 8), hand_R=(0.030, 0.012, -0.004, 0, 0, 8), **fingers(-5, -6, -5, -4, 0))
-pose(0, {**charged(72), **GATHER})
-pose(3, {**OPEN, "chest": (-3, 0, 0), "head": (-4, 0, 0), "eye_L": (1.2, 1.34), "eye_R": (1.2, 1.34), "veil": (3, 0), "stir": (3, 4, 3), "hair": 3, "lift": 17})
-pose(8, {**OPEN, "chest": (-3, 0, 0), "head": (-4, 0, 0), "eye_L": (1.2, 1.3), "eye_R": (1.2, 1.3), "veil": (3, 0), "stir": (4, 3, 4), "hair": 3, "lift": 19})
-pose(15, {**OPEN, "chest": (-1, 0, 0), "head": (-1, 1, 0), "eye_L": (1.1, 1.2), "eye_R": (1.1, 1.2), "veil": (-7, 0), "stir": (-8, -9, -7), "hair": -5, "lift": 5})
-pose(24, {**SAT, "veil": (1, 0), "stir": (1, 2, 1), "hair": 1})
-pose(34, SAT)
-
-# It's told: her hands off it, her eyes wide on you
+SAT = dict(chest=(1, 0, 0), head=(3, 3, 0), eye_L=(1.06, 1.12), eye_R=(1.06, 1.12))
+pose(0, {**REST, **charged(72)})
+pose(3, REST, chest=(-3, 0, 0), head=(-4, 0, 0), eye_L=(1.2, 1.34), eye_R=(1.2, 1.34), veil=(3, 0), stir=(3, 4, 3), hair=4, lift=-2)
+pose(8, REST, chest=(-3, 0, 0), head=(-4, 0, 0), eye_L=(1.2, 1.3), eye_R=(1.2, 1.3), veil=(3, 0), stir=(4, 3, 4), hair=5, lift=-3)
+pose(15, REST, chest=(-1, 0, 0), head=(-1, 1, 0), eye_L=(1.1, 1.2), eye_R=(1.1, 1.2), veil=(-7, 0), stir=(-8, -9, -7), hair=0, lift=1)
+pose(24, {**REST, **SAT}, veil=(1, 0), stir=(1, 2, 1), hair=1)
+pose(34, {**REST, **SAT})
+# It's told: her eyes wide on you
 clip("Tell")
 for f in (0, 24, 48, 54, 56, 58, 72, 96):
     k = sin(f / 96 * 2 * pi)
     e = (1.05, 0.05) if f == 56 else (1.06, 1.12)
-    pose(f, SAT, chest=(1 + 0.6 * k, 0, 0), head=(3, 3 + 2 * k, 1.5 * k), eye_L=e, eye_R=e, stir=(1.5 * k, 2 * k, 1.5 * k))
+    pose(f, {**REST, **SAT}, chest=(1 + 0.6 * k, 0, 0), head=(3, 3 + 2 * k, 1.5 * k), eye_L=e, eye_R=e, stir=(1.5 * k, 2 * k, 1.5 * k))
+
+# Her hands. A puppet's: a finger clicks over in a frame, one after another, and knocks as it stops.
+# Every sign starts and ends with them up either side of the ball (NEUTRAL), so any can follow any
+HANDS = []
+def hands(name, body=None):
+    HANDS.append(name)
+    clip(name)
+    return {**REST, **(body or {})}
+AIM_REST = {s: (SKEL[s]["wrist"], SKEL[s]["aim"], -SKEL[s]["up"]) for s in "LR"}
+STILL = dict(hand_L=(0, 0, 0, 0, 0, 0), hand_R=(0, 0, 0, 0, 0, 0), fingers_L=(0,) * 5, fingers_R=(0,) * 5, fan=0, cuff_L=(0, 1), cuff_R=(0, 1))
+FELL = (0.052, 0.82)  # (how far a sleeve falls back, and what's left of its breadth)
+def one(s, at, aim, palm, curl=0, fan=0):
+    curl = curl if isinstance(curl, tuple) else (curl,) * 4 + (curl * 0.6,)
+    return {f"hand_{s}": (at, aim, palm), f"fingers_{s}": curl, "fan": fan, f"cuff_{s}": FELL}
+def two(*args, **more):
+    return {**one("L", *args, **more), **one("R", *args, **more)}
+NEUTRAL = two((0.0860, 0.100, 0.222), (-0.10, -0.05, 1), (-1, -0.15, 0), curl=10, fan=2)
+def spread(v):
+    return v if isinstance(v, tuple) else (v,) * 5
+def click(f, at, before, after):
+    """the fingers between two poses at frame f: each goes over in a frame, the little one first, a
+    frame apart, and knocks past where it's going and back"""
+    sides = {}
+    for key in ("fingers_L", "fingers_R", "fan"):
+        a, c = spread(before[key]), spread(after[key])
+        out = []
+        for i in range(5):
+            since = f - (at - 3 + (3 - min(i, 3)))
+            out.append(a[i] if since < 0 else c[i] + (c[i] - a[i]) * (0.16 if since == 0 else -0.05 if since == 1 else 0))
+        sides[key] = tuple(out)
+    return sides
+def wrists(p):
+    return {k: p.get(k, REST[k]) for k in ("hand_L", "hand_R", "cuff_L", "cuff_R", "elbows")}
+def strike(base, before, after, start, wrist=4, **more):
+    """from one pose to the next: the wrists over in `wrist` frames, the fingers clicking as they get there"""
+    end = start + wrist
+    pose(start, {**base, **before, **more})
+    for f in range(end - 1, end + 3):
+        if f >= end:
+            pose(f, {**base, **wrists(after), **click(f, end, before, after), **more})
+        else:
+            pose(f, {**base, **click(f, end, before, after), **more, **wrists(before)}, _wrists=False)
+    pose(end + 3, {**base, **after, **more})
+    return end + 3
+
+BODY = {k: v for k, v in charged(40, 0.0).items()}
+base = hands("ArmsRest")
+pose(0, base); pose(2, base)
+base = hands("ArmsWake")
+pose(0, base); pose(5, base)
+pose(9, base, fingers_L=(-9, -10, -9, -7, -4), fingers_R=(-9, -10, -9, -7, -4), hand_L=(0.008, 0.002, 0.006, 0, 0, 0), hand_R=(0.008, 0.002, 0.006, 0, 0, 0))
+pose(15, base); pose(30, base)
+TOLD = dict(hand_L=(0.030, 0.012, -0.004, 0, 0, 8), hand_R=(0.030, 0.012, -0.004, 0, 0, 8), fingers_L=(-5, -6, -5, -4, 0), fingers_R=(-5, -6, -5, -4, 0), fan=0, cuff_L=(0, 1), cuff_R=(0, 1))
+base = hands("ArmsTold", SAT)
+pose(0, base, **TOLD); pose(2, base, **TOLD)
+base = hands("Raise", BODY)
+pose(0, base)
+pose(1, base)
+strike(base, STILL, NEUTRAL, 1, wrist=6)
+
+# The signs, all made up. (up: a hand upright; in: lying across, over the ball)
+RISING, BACKS, PALMS, ACROSS = (0, -0.03, 1), (0, 1, 0), (0, -1, 0), (-1, 0, 0)
+FORWARD = (0.10, -0.36, -0.04)  # (elbows out in front, so her sleeves clear her hair)
+SIGNS = {
+    "Star": two((0.0740, 0.098, 0.246), (0.10, -0.06, 1), BACKS, curl=-5, fan=18),
+    "Roof": two((0.0690, 0.100, 0.262), (-0.72, 0.0, 0.70), BACKS),
+    "Bars": {"elbows": FORWARD, **one("R", (0.0580, 0.087, 0.308), (-1, 0, 0.03), BACKS), **one("L", (0.0580, 0.104, 0.269), (-1, 0, 0.03), BACKS), "cuff_R": (0.068, 0.74), "cuff_L": (0.060, 0.80)},
+    "Ring": two((0.0880, 0.094, 0.208), (0.02, -0.04, 1), (-1, -0.2, 0), curl=26, fan=8),
+    "Moon": two((0.0760, 0.098, 0.250), (-0.10, -0.03, 1), (-1, 0.0, 0), curl=(34, 34, 34, 34, 16)),
+    "Lid": two((0.0790, 0.106, 0.280), (-1, -0.22, 0.03), (0, 0.0, -1), curl=4, fan=9),
+    "Stair": two((0.0720, 0.099, 0.250), (0.04, -0.03, 1), BACKS, curl=(66, 44, 22, 0, 10)),
+    "Gate": {"elbows": FORWARD, **two((0.0370, 0.085, 0.250), RISING, BACKS, curl=0), "cuff_L": (0.066, 0.76), "cuff_R": (0.066, 0.76)},
+    "Reeds": {**one("R", (0.0620, 0.098, 0.250), (0.10, -0.05, 1), BACKS, fan=13), **one("L", (0.0800, 0.100, 0.276), (-1, -0.05, 0.10), (0, 0.0, -1), fan=13)},
+    "Links": {**one("R", (0.0670, 0.096, 0.292), (-1, 0, 0.05), (0, 0.0, -1), curl=(44, 44, 44, 44, 10)), **one("L", (0.0670, 0.098, 0.262), (-1, 0, 0.05), (0, 0.0, 1), curl=(44, 44, 44, 44, 10))},
+    "Claws": two((0.0720, 0.097, 0.246), (0.05, -0.12, 1), PALMS, curl=(42, 42, 42, 42, 26), fan=14),
+    "Birds": two((0.0560, 0.098, 0.258), (0.0, -0.02, 1), (1, -0.1, 0), curl=(56, 56, 56, 56, 6), fan=0),
+}
+for name, sign in SIGNS.items():
+    base = hands("Sign" + name, BODY)
+    end = strike(base, NEUTRAL, sign, 0)
+    # (held; a tremor in it)
+    for f in range(end + 2, 20, 3):
+        pose(f, {**base, **sign})
+    strike(base, sign, NEUTRAL, 20, wrist=3)
+GATHER = two((0.0800, 0.104, 0.272), (-0.86, -0.12, 0.42), (-0.2, -0.25, -1), curl=(40, 42, 44, 46, 20))
+base = hands("Gather", BODY)
+strike(base, NEUTRAL, GATHER, 0)
+
+# Let go: her hands thrown open, three ways, and back down off the ball
+THROWN = {
+    "ThrowUp": two((0.0960, 0.100, 0.268), (0.50, -0.25, 0.9), PALMS, curl=-9, fan=20),
+    "ThrowWide": two((0.1000, 0.090, 0.240), (0.92, -0.30, 0.45), (0.1, -1, 0.1), curl=-8, fan=21),
+    "ThrowHigh": two((0.0800, 0.094, 0.272), (0.08, -0.35, 1), (0, -1, -0.3), curl=-12, fan=22),
+}
+for name, thrown in THROWN.items():
+    base = hands(name, SAT)
+    pose(0, {**base, **GATHER})
+    for f in (2, 3, 4):
+        pose(f, {**base, **wrists(thrown), **click(f + 1, 3, GATHER, thrown)})
+    pose(7, {**base, **thrown})
+    if name == "ThrowHigh":  # (and a ripple through them on the way down)
+        for f in range(8, 19, 1):
+            pose(f, {**base, **thrown, "fingers_L": tuple(-12 + 30 * max(0, 1 - abs(f - 10 - i * 2) / 2) for i in range(4)) + (0,), "fingers_R": tuple(-12 + 30 * max(0, 1 - abs(f - 10 - i * 2) / 2) for i in range(4)) + (0,)})
+    pose(18, {**base, **thrown})
+    out = two((0.1420, 0.110, 0.205), (-0.2, -0.5, 0.8), (-0.8, 0.3, 0), curl=4)
+    pose(25, {**base, **out})
+    pose(33, {**base, **TOLD})
+
+# Waiting on you: small things her hands do, one now and then
+base = hands("FidgetTap")
+def tapped(f, start):
+    out = []
+    for i in range(4):
+        k = f - start - (3 - i) * 3
+        out.append(-19 if 1 <= k <= 3 else -9 if k == 4 else 0)
+    return (*out, 0)
+for f in range(0, 56):
+    pose(f, base, fingers_R=tuple(a + b for a, b in zip(tapped(f, 2), tapped(f, 20))), fingers_L=tapped(f, 36))
+pose(58, base)
+
+LIFT = {**STILL, **one("R", *NEUTRAL["hand_R"], curl=10, fan=2)}
+def right(at, aim, palm, **more):
+    return {**STILL, **one("R", at, aim, palm, **more)}
+base = hands("FidgetStroke")  # (a hand up and over the top of the ball, and back)
+OVER = right((0.0930, 0.106, 0.258), (-1, -0.05, 0.22), (-0.15, 0.0, -1), curl=(14, 14, 14, 14, 6), fan=5)
+ALONG = right((0.0700, 0.106, 0.271), (-1, -0.05, 0.02), (0.05, 0.0, -1), curl=(18, 18, 18, 18, 6), fan=5)
+f = strike(base, STILL, LIFT, 0, wrist=7)
+f = strike(base, LIFT, OVER, f, wrist=6)
+for k in range(1, 5):
+    pose(f + k * 9, {**base, **(ALONG if k % 2 else OVER)})
+f = strike(base, OVER, LIFT, f + 38, wrist=6)
+strike(base, LIFT, STILL, f, wrist=7)
+
+base = hands("FidgetRings")  # (a hand held up, its back to you, and turned to look at its rings)
+SHOWN = right((0.0880, 0.100, 0.232), (0.05, -0.05, 1), (0.10, 1, 0), fan=9)
+f = strike(base, STILL, LIFT, 0, wrist=7)
+f = strike(base, LIFT, SHOWN, f, wrist=5)
+for k in range(1, 17):
+    a = sin(k / 16 * 4 * pi) * 0.42
+    pose(f + k * 2, {**base, **right((0.0880, 0.100, 0.232), (0.05, -0.05, 1), (0.10 + a, 1, 0), curl=tuple(-11 if (k + i) % 4 == 0 else 5 if (k + i) % 4 == 1 else 0 for i in range(4)) + (0,), fan=9)})
+f = strike(base, SHOWN, LIFT, f + 36, wrist=5)
+strike(base, LIFT, STILL, f, wrist=7)
+
+base = hands("FidgetBeckon")  # (come here: all four fingers, slowly, twice)
+f = strike(base, STILL, LIFT, 0, wrist=7)
+ASK = lambda c: right((0.0880, 0.094, 0.228), (-0.12, -0.42, 0.9), (0, 1, 0.42), curl=tuple(c - 7 * (3 - i) for i in range(4)) + (4,), fan=4)
+f = strike(base, LIFT, ASK(14), f, wrist=5)
+for turn_ in range(2):
+    for i, c in enumerate((22, 40, 58, 66, 62, 40, 22, 14)):
+        pose(f + 2 + turn_ * 20 + i * 2, {**base, **ASK(c)})
+f = strike(base, ASK(14), LIFT, f + 42, wrist=5)
+strike(base, LIFT, STILL, f, wrist=7)
+
+base = hands("FidgetSteeple")  # (fingertips together, wide, and tapped)
+WIDE = two((0.0740, 0.101, 0.256), (-0.74, -0.02, 0.68), (-0.35, 0.85, -0.38), curl=2)
+APART = two((0.0790, 0.101, 0.256), (-0.70, -0.02, 0.72), (-0.35, 0.85, -0.38), curl=-6, fan=3)
+f = strike(base, STILL, NEUTRAL, 0, wrist=7)
+f = strike(base, NEUTRAL, WIDE, f, wrist=5)
+for k in range(3):
+    pose(f + 5 + k * 8, {**base, **WIDE}); pose(f + 7 + k * 8, {**base, **APART}); pose(f + 9 + k * 8, {**base, **WIDE})
+f = strike(base, WIDE, NEUTRAL, f + 32, wrist=5)
+strike(base, NEUTRAL, STILL, f, wrist=7)
 
 for a in bpy.data.actions:
     for c in a.fcurves:
         for k in c.keyframe_points:
             k.interpolation = "BEZIER"
             k.handle_left_type = k.handle_right_type = "AUTO_CLAMPED"
+print("CLIPS", " ".join(a.name for a in bpy.data.actions))
 rig.animation_data.action = bpy.data.actions["Idle"]
 scene.frame_set(0)
 
@@ -1093,7 +1370,7 @@ for ob in (room, teller, eyes, veil_ob, rig, ball_ob, fire_ob):
 bpy.context.view_layer.objects.active = rig
 bpy.ops.export_scene.gltf(filepath=OUT, export_format="GLB", use_selection=True, export_yup=True, export_normals=False,
                           export_image_format="JPEG", export_jpeg_quality=86, export_animations=True, export_animation_mode="ACTIONS",
-                          export_force_sampling=True, export_frame_step=2, export_def_bones=True, export_optimize_animation_size=True,
+                          export_force_sampling=True, export_frame_step=1, export_def_bones=True, export_optimize_animation_size=True,
                           export_optimize_animation_keep_anim_armature=False, export_anim_slide_to_zero=True)
 # (in the .blend, the veil as it's seen)
 m = veil_ob.data.materials[0]
@@ -1110,45 +1387,97 @@ bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, "teller.blend"), compres
 
 # ---------------------------------------------------------------- made smaller
 
-def pack(path):
-    """Weights as bytes and layouts as shorts, as glTF allows: a quarter off, and nothing to unpack"""
+def pack(path, keep_parts=False):
+    """What glTF allows, and nothing to unpack: weights as bytes, layouts and turns as shorts; a clip has only the
+    bones it's about (HANDS: her arms; the others: the rest of her), and no channel that never leaves its rest"""
     import json, struct
     raw = open(path, "rb").read()
     n = struct.unpack_from("<I", raw, 12)[0]
     doc, blob = json.loads(raw[20:20 + n]), raw[28 + n:]
-    small = {}
+    size = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
+    kind = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
+    def read(i):
+        acc = doc["accessors"][i]
+        view = doc["bufferViews"][acc["bufferView"]]
+        at = view.get("byteOffset", 0) + acc.get("byteOffset", 0)
+        return np.frombuffer(blob, kind[acc["componentType"]], acc["count"] * size[acc["type"]], at).reshape(acc["count"], -1)
+    accs, out, views, same = [], bytearray(), [], {}
+    def put(data, acc=None, **view):
+        while len(out) % 4:
+            out.extend(b"\0")
+        views.append({"buffer": 0, "byteOffset": len(out), "byteLength": len(data), **view})
+        out.extend(data)
+        return len(views) - 1
+    def add(a, acc, target=None):
+        data = np.ascontiguousarray(a).tobytes()
+        key = (data, acc["componentType"], acc["type"])
+        if key not in same:
+            keep = {k: v for k, v in acc.items() if k not in ("bufferView", "byteOffset")}
+            keep["bufferView"] = put(data, **({"target": target} if target else {}))
+            accs.append(keep)
+            same[key] = len(accs) - 1
+        return same[key]
     for mesh in doc["meshes"]:
         for prim in mesh["primitives"]:
-            for key, i in prim["attributes"].items():
-                if key.startswith(("WEIGHTS", "TEXCOORD")):
-                    small[i] = key[0]
-    views, out = [], bytearray()
-    owner = {a["bufferView"]: i for i, a in enumerate(doc["accessors"]) if "bufferView" in a}
-    for v, view in enumerate(doc["bufferViews"]):
-        data = blob[view.get("byteOffset", 0):view.get("byteOffset", 0) + view["byteLength"]]
-        i = owner.get(v)
-        if i in small and doc["accessors"][i]["componentType"] == 5126:
-            acc = doc["accessors"][i]
-            a = np.frombuffer(data, np.float32)
-            if small[i] == "W":
-                a = np.round(a.reshape(-1, 4) * 255).astype(np.int32)
-                a[np.arange(len(a)), a.argmax(1)] += 255 - a.sum(1)
-                data, acc["componentType"] = a.astype(np.uint8).tobytes(), 5121
-            else:
-                assert a.min() >= 0 and a.max() <= 1
-                data, acc["componentType"] = np.round(a * 65535).astype(np.uint16).tobytes(), 5123
-            acc["normalized"] = True
+            for key, i in list(prim["attributes"].items()):
+                a, acc = read(i), dict(doc["accessors"][i])
+                if key.startswith("WEIGHTS"):
+                    a = np.round(a * 255).astype(np.int32)
+                    a[np.arange(len(a)), a.argmax(1)] += 255 - a.sum(1)
+                    a = a.astype(np.uint8)
+                    acc.update(componentType=5121, normalized=True)
+                elif key.startswith("TEXCOORD"):
+                    assert a.min() >= 0 and a.max() <= 1
+                    a = np.round(a * 65535).astype(np.uint16)
+                    acc.update(componentType=5123, normalized=True)
+                if key != "POSITION":
+                    acc.pop("min", None), acc.pop("max", None)
+                prim["attributes"][key] = add(a, acc, 34962)
+            prim["indices"] = add(read(prim["indices"]), dict(doc["accessors"][prim["indices"]]), 34963)
+    for skin in doc.get("skins", []):
+        skin["inverseBindMatrices"] = add(read(skin["inverseBindMatrices"]), dict(doc["accessors"][skin["inverseBindMatrices"]]))
+    arm = lambda name: name.startswith(("upper_", "fore_", "cuff_", "hand_", "thumb_")) or (name[0] == "f" and name[1].isdigit())
+    for clip_ in doc["animations"]:
+        chans, samps = [], []
+        for ch in clip_["channels"]:
+            node, path_ = doc["nodes"][ch["target"]["node"]], ch["target"]["path"]
+            if arm(node["name"]) != (clip_["name"] in HANDS):
+                continue
+            s = clip_["samplers"][ch["sampler"]]
+            v, acc = read(s["output"]), dict(doc["accessors"][s["output"]])
+            rest_ = np.array(node.get(path_, {"translation": (0, 0, 0), "rotation": (0, 0, 0, 1), "scale": (1, 1, 1)}[path_]))
+            if path_ != "rotation" and np.abs(v - rest_).max() < 2e-5:
+                continue
+            times, tacc = read(s["input"]), dict(doc["accessors"][s["input"]])
+            if len(v) > 2:  # (no key that's just what's between its neighbours)
+                keep = [0]
+                for i in range(1, len(v) - 1):
+                    a, c = keep[-1], i + 1
+                    f = (times[a + 1:c] - times[a]) / (times[c] - times[a])
+                    if np.abs(v[a] + (v[c] - v[a]) * f - v[a + 1:c]).max() > (0.0011 if path_ == "rotation" else 0.0025 if path_ == "scale" else 2.5e-5):
+                        keep.append(i)
+                keep.append(len(v) - 1)
+                v, times = v[keep], times[keep]
+            if path_ == "rotation":
+                v = np.round(np.clip(v, -1, 1) * 32767).astype(np.int16)
+                acc.update(componentType=5122, normalized=True)
+            acc["count"] = tacc["count"] = len(v)
+
             acc.pop("min", None), acc.pop("max", None)
-        while len(out) % 4:
-            out += b"\0"
-        view["byteOffset"], view["byteLength"] = len(out), len(data)
-        out += data
+            tacc.update(min=[float(times.min())], max=[float(times.max())])
+            samps.append({"input": add(times, tacc), "output": add(v, acc), "interpolation": s.get("interpolation", "LINEAR")})
+            chans.append({"sampler": len(samps) - 1, "target": ch["target"]})
+        clip_["channels"], clip_["samplers"] = chans, samps
+    for image in doc["images"]:
+        view = doc["bufferViews"][image["bufferView"]]
+        image["bufferView"] = put(blob[view.get("byteOffset", 0):view.get("byteOffset", 0) + view["byteLength"]])
     while len(out) % 4:
-        out += b"\0"
-    doc["buffers"][0]["byteLength"] = len(out)
+        out.extend(b"\0")
+    doc["accessors"], doc["bufferViews"] = accs, views
+    doc["buffers"] = [{"byteLength": len(out)}]
     text = json.dumps(doc, separators=(",", ":")).encode()
     text += b" " * (-len(text) % 4)
     with open(path, "wb") as f:
-        f.write(struct.pack("<III", 0x46546C67, 2, 28 + len(text) + len(out)) + struct.pack("<II", len(text), 0x4E4F534A) + text + struct.pack("<II", len(out), 0x004E4942) + out)
+        f.write(struct.pack("<III", 0x46546C67, 2, 28 + len(text) + len(out)) + struct.pack("<II", len(text), 0x4E4F534A) + text + struct.pack("<II", len(out), 0x004E4942) + bytes(out))
 pack(OUT)
 print("SAVED", os.path.getsize(OUT))
