@@ -69,7 +69,7 @@ import { ROW_CARTS, ROW_DELAY, ROW_FLY, ROW_PICK, ROW_STAGGER } from "./arcadeRo
 import { linkArcadeFonts, TERMINAL_FONT } from "../pages/ArcadeV2/arcadeFonts.ts";
 import type { MachineData } from "../pages/Arcade/games.tsx";
 import { hasNews, NEWS_EVENT, playedCarts } from "../pages/Arcade/news.ts";
-import { AQUARIUM_OPEN, HATCH, HEADINGS, HUB, STOPS, TIKI_DOOR_MS, VIEWS, type Heading, type StopId } from "./stops.ts";
+import { AQUARIUM_OPEN, HATCH, HEADINGS, HUB, STOPS, VIEWS, type Heading, type StopId } from "./stops.ts";
 import { CAPSULE_MS, CAPSULE_TICKETS, capsuleMachine } from "./capsuleSignal.ts";
 import { buildWeather, weatherNow } from "./weather.ts";
 import { buildHalloween, isHalloweenSeason } from "./halloween.ts"; // HALLOWEEN
@@ -78,6 +78,8 @@ import { buildChristmas, christmasRugTexture, isChristmasSeason, snowyGround, wi
 import { buildStationClock } from "./stationClock.ts";
 import { featuredEvent } from "../seasonEvents.ts";
 import { buildTeller } from "./fortune/teller.ts";
+import { buildTikiPassage, DOORWAY, PASSAGE_LAYER, passagePose } from "./tikiPassage.ts";
+import { coverPassage } from "./tikiCover.ts";
 import { teller, TELLER_WAKES_MS } from "./fortune/signal.ts";
 import { drawRuneTablet, RUNE_FONT_FAMILY } from "./runes.ts";
 import { loadAvatarManifest } from "../components/avatar/manifest.ts";
@@ -106,6 +108,7 @@ type Props = {
   // Coming in by train (read once, on the way in): it pulls in with you aboard, stops, opens
   // its doors once the page says so, and you step off onto the platform
   arrive?: boolean;
+  fromTikiBar?: boolean; // back from the Tiki Bar, by its passage (read once, on the way in)
   doorsMayOpen?: boolean; // the page has done its heavy lifting (the arcade) while you wait
   onTrainStopped?: () => void;
   onArrived?: () => void; // on the platform: the station's yours
@@ -860,7 +863,7 @@ function buildCupboardDoor(side: 1 | -1, carving: keyof typeof CARVINGS, face: M
 }
 
 // The way into the Tiki Bar: the events stand's left-hand cupboard. Shut, it's a cupboard like the one
-// beside it; tapped, it swings open on warm light and you go through (see `goThrough` in the scene,
+// beside it; tapped, it swings open on a passage down to the bar and you go in (tikiPassage.ts; `goThrough` in the scene,
 // and `goToTikiBar` in page.tsx)
 function buildTikiDoor(face: Material, brass: Material) {
   const group = new Group();
@@ -868,27 +871,13 @@ function buildTikiDoor(face: Material, brass: Material) {
   // (tapped, it doesn't stay to be shut again: it's gone through)
   door.userData.leadsTo = "tikibar";
   group.add(opens(door, "door"));
-  const warm = new MeshBasicMaterial({
-    fog: false,
-    map: paint(64, 64, (ctx, w, h) => {
-      const g = ctx.createRadialGradient(w / 2, h / 2, 4, w / 2, h / 2, w * 0.7);
-      g.addColorStop(0, "#ffd48a");
-      g.addColorStop(1, "#ff9a3a");
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, w, h);
-    }),
-  });
-  const inside = plane(0.65, 0.58, warm, 0, 0, -0.03);
-  inside.visible = false; // (not till it's ajar: it would show at the crack)
-  group.add(inside);
-  // ...and what gets out as it opens, on the floor in front (none while it's shut)
+  // The light that gets out as it opens, on the floor in front (none while it's shut)
   const spill = new MeshBasicMaterial({ map: glowTexture(), color: "#ff9a3a", transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, fog: false });
   const onFloor = plane(1.1, 0.7, spill, 0, -0.355, 0.3);
   onFloor.rotation.x = -Math.PI / 2;
   group.add(onFloor);
   group.userData.spill = spill;
   group.userData.door = door;
-  group.userData.inside = inside;
   return group;
 }
 
@@ -939,6 +928,9 @@ function buildEvents() {
   tiki.position.set(-0.36, 0.36, 0.26);
   group.add(tiki);
   group.userData.tiki = tiki;
+  const passage = buildTikiPassage(glowTexture());
+  group.add(passage);
+  group.userData.passage = passage;
   // The drawers pull out, a tap each (and shut, another), and the right-hand cupboard's door swings open
   [-0.36, 0.36].forEach((x) => {
     const drawer = new Group();
@@ -2856,7 +2848,7 @@ const ASKED_HOUR = (() => {
   }
 })();
 
-export default function StationScene({ at, heading, onSelect, onTurn, boards, paused = false, arcadeFrame = null, hideArcade = false, preview = null, arcadeGames = [], onReady, arrive = false, doorsMayOpen = false, onTrainStopped, onArrived, previewPlaying = true, surfaces, surfacesInteractive, cardFraction, zoom, onEmptyTap, onPart, papersFromAfar = false, usedFromAfar, onFailure }: Props) {
+export default function StationScene({ at, heading, onSelect, onTurn, boards, paused = false, arcadeFrame = null, hideArcade = false, preview = null, arcadeGames = [], onReady, arrive = false, fromTikiBar = false, doorsMayOpen = false, onTrainStopped, onArrived, previewPlaying = true, surfaces, surfacesInteractive, cardFraction, zoom, onEmptyTap, onPart, papersFromAfar = false, usedFromAfar, onFailure }: Props) {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const surfaceLayerRef = useRef<HTMLDivElement | null>(null);
   const grainRef = useRef<HTMLDivElement | null>(null);
@@ -2865,8 +2857,8 @@ export default function StationScene({ at, heading, onSelect, onTurn, boards, pa
   const paintBoardsRef = useRef<((boards: Boards) => void) | null>(null);
   const sceneArcadeRef = useRef<Group | null>(null);
   const cabinetSeenRef = useRef(false); // the cabinet's on screen (its preview plays)
-  const latest = useRef({ onFailure, at, heading, onSelect, onTurn, onPart, onEmptyTap, boards, paused, cardFraction, zoom, papersFromAfar, arcadeFrame, hideArcade, preview, arcadeGames, onReady, arrive, doorsMayOpen, onTrainStopped, onArrived });
-  latest.current = { onFailure, at, heading, onSelect, onTurn, onPart, onEmptyTap, boards, paused, cardFraction, zoom, papersFromAfar, arcadeFrame, hideArcade, preview, arcadeGames, onReady, arrive, doorsMayOpen, onTrainStopped, onArrived };
+  const latest = useRef({ fromTikiBar, onFailure, at, heading, onSelect, onTurn, onPart, onEmptyTap, boards, paused, cardFraction, zoom, papersFromAfar, arcadeFrame, hideArcade, preview, arcadeGames, onReady, arrive, doorsMayOpen, onTrainStopped, onArrived });
+  latest.current = { fromTikiBar, onFailure, at, heading, onSelect, onTurn, onPart, onEmptyTap, boards, paused, cardFraction, zoom, papersFromAfar, arcadeFrame, hideArcade, preview, arcadeGames, onReady, arrive, doorsMayOpen, onTrainStopped, onArrived };
 
   useEffect(() => {
     const mount = mountRef.current;
@@ -4666,16 +4658,51 @@ export default function StationScene({ at, heading, onSelect, onTurn, boards, pa
     let lastFacing: Heading = latest.current.heading;
     let lastWithTeller = false;
     let goal: { x: number; y: number; z: number; yaw: number; pitch: number } | null = null;
-    // Through a door that leads out of the station (the Tiki Bar's): up to it as it swings open and
-    // into the light behind it, while the page goes dark and then on to where it leads
+    // Through the door that leads out of the station: up to it as it swings open, in, and down the
+    // passage behind it (tikiPassage.ts) to short of its bend. There the last picture's handed on
+    // (tikiCover.ts), and the page goes on to the Tiki Bar under it
     let leaving = false;
+    const passage = events.userData.passage as Group;
+    let inPassage: "going" | "there" | "gone" | "back" | null = null;
+    const passageAt = (k: number) => {
+      const pose = passagePose(k);
+      return { ...pose, x: pose.x + events.position.x, z: pose.z + events.position.z };
+    };
+    // (walking, once started: into a walk, then steadily on, so the picture it's handed on to can carry on at that)
+    const setOff = (k: number) => (k < 0.35 ? (k * k) / 0.7 : k - 0.175) / 0.825;
     const goThrough = (door: Group) => {
       leaving = true;
       door.userData.opens.open = true;
-      const middle = door.parent!.getWorldPosition(new Vector3());
       gsap.killTweensOf(cam);
-      if (!reduced) gsap.to(cam, { x: middle.x, y: middle.y + 0.02, z: middle.z + 0.2, yaw: cam.yaw + wrapAngle(-cam.yaw), pitch: 0, duration: TIKI_DOOR_MS / 1000, ease: "power1.inOut" });
       latest.current.onPart(door.userData.leadsTo as string);
+      if (reduced) return;
+      inPassage = "going";
+      look.toYaw = look.toPitch = 0;
+      const way = { k: 0 };
+      const front = passageAt(0);
+      // (kept ahead of you, however few pictures a second a phone manages)
+      gsap.to(door.userData.opens, { k: 0.98, duration: 0.45, ease: "none" });
+      gsap
+        .timeline()
+        .to(cam, { ...front, yaw: cam.yaw + wrapAngle(front.yaw - cam.yaw), duration: 0.8, ease: "sine.inOut" })
+        .to(way, { k: 1, duration: 1.7, ease: setOff, onUpdate: () => void Object.assign(cam, passageAt(way.k)), onComplete: () => void (inPassage = "there") });
+    };
+    // Back from it: backwards up the passage and out, to the flyers, and the door shuts after you.
+    // (called once there's a picture to be had: see warm)
+    const comeBack = () => {
+      if (inPassage !== "back") return;
+      const state = (events.userData.tiki as Group).userData.door.userData.opens as { open: boolean };
+      const way = { k: 0.6 };
+      gsap
+        .timeline({ delay: 0.15 })
+        .to(way, { k: 0, duration: 1.2, ease: "sine.inOut", onUpdate: () => void Object.assign(cam, passageAt(way.k)) })
+        .add(() => {
+          gsap.delayedCall(0.4, () => void (state.open = false)); // (once you're clear of its swing)
+          inPassage = null;
+          leaving = false;
+          lastAt = null; // (a walk, not a turn)
+          goTo(latest.current.at, latest.current.heading);
+        });
     };
     const goTo = (stopId: StopId | null, facing: Heading, instant = false) => {
       if (leaving) return;
@@ -4724,6 +4751,12 @@ export default function StationScene({ at, heading, onSelect, onTurn, boards, pa
       }
       gsap.to(cam, { ...pose, yaw, duration, ease: walking || stooping || toTracks || fromTracks ? "power1.inOut" : "power3.out" });
     };
+    if (latest.current.fromTikiBar && !reduced) {
+      leaving = true;
+      inPassage = "back";
+      Object.assign(cam, passageAt(0.6));
+      Object.assign((events.userData.tiki as Group).userData.door.userData.opens, { open: true, k: 0.999 });
+    }
     goRef.current = (stopId, facing) => {
       aimed = facing;
       goTo(stopId, facing);
@@ -4836,7 +4869,7 @@ export default function StationScene({ at, heading, onSelect, onTurn, boards, pa
         return;
       }
       if (down) sweepLitter(event.clientX, event.clientY);
-      if (event.pointerType !== "mouse" || down) return;
+      if (event.pointerType !== "mouse" || down || leaving) return;
       const rect = canvas.getBoundingClientRect();
       look.toYaw = -(((event.clientX - rect.left) / rect.width) * 2 - 1) * 0.06;
       look.toPitch = -(((event.clientY - rect.top) / rect.height) * 2 - 1) * 0.04;
@@ -5004,7 +5037,7 @@ export default function StationScene({ at, heading, onSelect, onTurn, boards, pa
       if (Math.abs(myDoor.rotation.y - doorTo) > 0.001) myDoor.rotation.y += (doorTo - myDoor.rotation.y) * (reduced ? 1 : 0.08);
       // The trap door swings up as you go down it, and drops shut once you're out again
       const lid = hatch.userData.lid as Group;
-      const lidTo = latest.current.at === "cellar" || cam.y < 1 ? -1.75 : 0;
+      const lidTo = latest.current.at === "cellar" || (cam.y < 1 && Math.abs(cam.x - HATCH.x) < 1) ? -1.75 : 0;
       if (Math.abs(lid.rotation.x - lidTo) > 0.001) lid.rotation.x += (lidTo - lid.rotation.x) * (reduced ? 1 : 0.09);
       // The aquarium's fish go to and fro, turning at the glass, and its weeds sway
       (aquarium.userData.fish as { body: Group; y: number; phase: number; pace: number }[]).forEach(({ body, y, phase, pace }) => {
@@ -5123,9 +5156,11 @@ export default function StationScene({ at, heading, onSelect, onTurn, boards, pa
       tickRadio(t);
       updateTeller(t);
       // (the Tiki Bar's light, on the floor as its door opens)
-      const tiki = (events.userData.tiki as Group).userData as { spill: MeshBasicMaterial; door: Group; inside: Mesh };
+      const tiki = (events.userData.tiki as Group).userData as { spill: MeshBasicMaterial; door: Group };
       tiki.spill.opacity = 0.55 * (tiki.door.userData.opens as { k: number }).k;
-      tiki.spill.visible = tiki.inside.visible = tiki.spill.opacity > 0;
+      tiki.spill.visible = passage.visible = tiki.spill.opacity > 0;
+      // (through its doorway, which by then is all there is to see, there's only the passage to draw)
+      camera.layers.set(inPassage && cam.z < events.position.z + DOORWAY.z + 0.125 ? PASSAGE_LAYER : 0);
       // (the time of day, looked at again every twenty seconds)
       if (t - skyLookedAt > 20) {
         skyLookedAt = t;
@@ -5408,6 +5443,11 @@ export default function StationScene({ at, heading, onSelect, onTurn, boards, pa
       }
 
       renderer.render(scene, camera);
+      if (inPassage === "there") {
+        inPassage = "gone";
+        coverPassage(canvas);
+        latest.current.onPart("tikibar-in");
+      }
 
       // Whether the cabinet's anywhere on screen, so its preview plays from every view of it
       if (cabinetNode && !cabinetBounds) cabinetBounds = new Box3().setFromObject(cabinetNode);
@@ -5477,6 +5517,7 @@ export default function StationScene({ at, heading, onSelect, onTurn, boards, pa
       .catch(() => undefined) // (then the first frame compiles them, as it always did)
       .then(() => {
         warm = true;
+        comeBack();
         if (arrival.phase === "riding") arrival.since = performance.now() / 1000;
       });
     const safeAnimate = () => {

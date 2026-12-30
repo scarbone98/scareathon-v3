@@ -1,7 +1,7 @@
 import ComplianceNotices from "./things/ComplianceNotices";
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MouseEvent as ReactMouseEvent, ReactNode } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import AnimatedPage from "../components/AnimatedPage";
 import LoadingSpinner from "../components/LoadingSpinner";
@@ -13,7 +13,7 @@ import { markPlayed, SHELF_EVENT, watchGameUpdates } from "../pages/Arcade/news"
 import { createArcadeGames, CRYPTLINS_URL, normalizeMachineName, pickShuffleGame, POCKET_AQUARIUM_URL, TICKETS_EVENT, useIsMobileArcade, type MachineData } from "../pages/Arcade/games";
 import { eventState, standingsLabels, useDailyRune, useScareboard, useSession, useSummary, useTodayMovie, useLooks } from "./data.ts";
 import { SEASON_EVENTS } from "../seasonEvents";
-import { FOLD, HEADINGS, isHeading, isPetStop, isStopId, STOPS, STOP_IDS, TIKI_DOOR_MS, VIEWS, type GoTo, type Heading, type StopId } from "./stops.ts";
+import { FOLD, HEADINGS, isHeading, isPetStop, isStopId, STOPS, STOP_IDS, VIEWS, type GoTo, type Heading, type StopId } from "./stops.ts";
 import { PinnedPaper, useBoardPapers, type Paper } from "./board/BoardPapers.tsx";
 import { FlyerFace, PosterSheet, useEventThings } from "./things/EventThings.tsx";
 import DepartureBoard from "./things/DepartureBoard.tsx";
@@ -191,19 +191,28 @@ export default function StationPage() {
     if (accessible && !sceneFailed && (id === "arcade" || id === "capsule" || id === "bench")) { setDirectoryOpen(false); skipRef.current?.focus(); }
   };
   // Through the little door under the flyers to the Tiki Bar, which is a page of its own: the scene
-  // walks into it (StationScene's goThrough) as this goes dark. Coming back is to the flyers, not
-  // in by train again: that's where the page left behind is put before going
+  // goes in and down the passage behind it (StationScene's goThrough), and its last picture carries on over
+  // the change of page (tikiCover.ts). Coming back is to the flyers, not in by train again: that's where the page
+  // left behind is put before going, with a word for the scene that it's by the passage (`outOf`)
   const navigate = useNavigate();
-  const [toTikiBar, setToTikiBar] = useState(false);
-  const goToTikiBar = useCallback(() => {
-    navigate("/station?at=events", { replace: true });
+  const cameBy = useLocation().state as { outOf?: string } | null;
+  const [fromTikiBar] = useState(cameBy?.outOf === "tikibar");
+  useEffect(() => {
+    // (said once: not again for a page that's only loaded afresh)
+    if (fromTikiBar) navigate({ search: window.location.search }, { replace: true, state: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const [toTikiBar, setToTikiBar] = useState<null | "door" | "in">(null);
+  const goToTikiBar = useCallback((byDoor?: boolean) => {
+    navigate("/station?at=events", { replace: true, state: byDoor ? { outOf: "tikibar" } : null });
     navigate("/tiki-bar", { state: { fromStation: true } });
   }, [navigate]);
   useEffect(() => {
     if (!toTikiBar) return;
     void import("../pages/TikiBar/page"); // (on its way meanwhile)
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const there = window.setTimeout(goToTikiBar, reduced ? 350 : TIKI_DOOR_MS);
+    // (the scene says when you're down there; or it's gone wrong, and you go anyway)
+    const there = window.setTimeout(() => goToTikiBar(true), toTikiBar === "in" ? 0 : reduced ? 350 : 6000);
     return () => window.clearTimeout(there);
   }, [toTikiBar, goToTikiBar]);
   // Counting on from the last turn asked for, so quick presses aren't lost
@@ -403,8 +412,8 @@ export default function StationPage() {
   // A tap on a thing in the scene: a paper, look closer at it; otherwise on phones, hold it
   // in the card, and on wide screens (where the HTML isn't drawn, or for the poster), pick it up
   const onPart = (part: string) => {
-    if (part === "tikibar") {
-      setToTikiBar(true);
+    if (part === "tikibar" || part === "tikibar-in") {
+      setToTikiBar(part === "tikibar" ? "door" : "in");
       return;
     }
     // The cupboard under the flyers: the fortune teller's (and the tap's what lets her be heard)
@@ -776,7 +785,7 @@ export default function StationPage() {
         {STOP_IDS.map(id => <button type="button" key={id} className={plateButton} onClick={() => directoryStop(id)}>{id === "mail" ? "Inbox (pigeonholes)" : id === "lockers" ? "Lockers (left luggage)" : id === "events" ? "Flyers" : STOPS[id].label}</button>)}
         <button type="button" className={plateButton} onClick={() => directoryStop("mail", "register")}>Settings</button>
         <button type="button" className={plateButton} onClick={() => directoryStop("events", "calendar")}>Calendar</button>
-        <button type="button" className={plateButton} onClick={goToTikiBar}>Tiki Bar</button>
+        <button type="button" className={plateButton} onClick={() => goToTikiBar()}>Tiki Bar</button>
         {!sceneFailed && <button type="button" className={plateButton} onClick={goToTeller}>Fortune teller</button>}
       </div>
       {!sceneFailed && <button type="button" className={plateButton} onClick={() => { setDirectoryOpen(false); skipRef.current?.focus(); }}>Return to the scene</button>}
@@ -821,6 +830,7 @@ export default function StationPage() {
             preview={preview}
             arcadeGames={games}
             arrive={arriving}
+            fromTikiBar={fromTikiBar}
             doorsMayOpen={doorsMayOpen}
             onTrainStopped={stopTrain}
             onArrived={stepOff}
@@ -916,7 +926,7 @@ export default function StationPage() {
         {/* The way back: always in the same place, bottom left (at the arcade, a key on its terminal;
             on the bench, none: the view is left alone, and a tap anywhere gets up; but up
             close to its radio, there is) */}
-        {at && (at !== "bench" || zoom === "radio") && !(at === "arcade" && atCabinet) && !petVisible && (
+        {at && (at !== "bench" || zoom === "radio") && !(at === "arcade" && atCabinet) && !petVisible && !toTikiBar && (
           <button
             type="button"
             onClick={stepBack}
@@ -930,7 +940,7 @@ export default function StationPage() {
         )}
 
         {/* Turning: direction signs, low on phones where thumbs are, mid-height on desktop */}
-        {!at && !compact && (
+        {!at && !compact && !toTikiBar && (
           <div
             className="pointer-events-none absolute inset-x-0 flex justify-between px-2 md:top-1/2 md:-translate-y-1/2 md:px-3"
             style={compact ? { bottom: "max(1.25rem, env(safe-area-inset-bottom))" } : undefined}
@@ -958,7 +968,7 @@ export default function StationPage() {
 
         {directory}
 
-        {/* Going through the Tiki Bar's door */}
+        {/* Going through the Tiki Bar's door, for whoever would rather nothing moved (or there's no telling: a stuck scene) */}
         {toTikiBar && <div className="station-into-tiki absolute inset-0 z-40 bg-black" aria-hidden />}
 
         <StationPlay machine={playing} onClose={stopPlaying} onLeaderboard={() => playing && setHeld({ kind: "departures", game: playing.name })} onSignIn={() => { stopPlaying(); select("tickets"); }} />
@@ -978,7 +988,7 @@ export default function StationPage() {
           @keyframes station-sink { from { transform: none } to { transform: scale(3.2) } }
           .station-sinking { animation: station-sink 3.4s cubic-bezier(0.3, 0, 0.7, 0.6) both; will-change: transform }
           @keyframes station-dark { from { opacity: 0 } to { opacity: 1 } }
-          .station-into-tiki { animation: station-dark 0.45s ease-in 0.8s both }
+          .station-into-tiki { animation: station-dark 0.45s ease-in 5.5s both }
           .station-arrive { animation: station-arrive 0.45s ease-out both }
           @keyframes station-card-up { from { transform: translateY(100%) } to { transform: none } }
           .station-card { animation: station-card-up 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both }
